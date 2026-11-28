@@ -1,0 +1,23 @@
+# Exemple pour une nouvelle installation. Ne remplace pas un projet existant.
+services:
+  bambu-timelapse-sync:
+    image: ghcr.io/pmaxhogan/bambu-timelapse-sync:latest
+    restart: unless-stopped
+    environment:
+      PRINTER_HOST: "${PRINTER_HOST}"
+      ACCESS_CODE: "${ACCESS_CODE}"
+      SYNC_INTERVAL: "3600"
+      KEEP_REMOTE: "true"
+      TZ: Europe/Paris
+    volumes:
+      - "${BTM_VIDEO_DIRECTORY_WSL}:/data"
+  bambu-storage-cleanup:
+    build: ./cleanup
+    restart: unless-stopped
+    environment:
+      PRINTER_HOST: "${PRINTER_HOST}"
+      ACCESS_CODE: "${ACCESS_CODE}"
+      DRY_RUN: "true"
+      TZ: Europe/Paris
+    volumes:
+      - "${BTM_VIDEO_DIRECTORY_WSL}:/data:ro"

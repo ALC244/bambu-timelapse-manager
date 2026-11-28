@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <Version>0.2.0</Version>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <Authors>Bambu Timelapse Manager</Authors>
+    <RestoreConfigFile>$(MSBuildThisFileDirectory)NuGet.Config</RestoreConfigFile>
+    <RestorePackagesPath>$(MSBuildThisFileDirectory).tools\nuget</RestorePackagesPath>
+  </PropertyGroup>
+</Project>
