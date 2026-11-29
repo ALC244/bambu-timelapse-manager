@@ -18,9 +18,10 @@
 - **Service dashboard:** WSL, Docker, container status, healthchecks and uptime.
 - **Quick actions:** start, stop, restart, sync now, check storage and refresh.
 - **Live logs:** service filter, search, level colors, auto-scroll, copy and export; automatic reconnection and a 2,000-line limit.
+- **Current issues:** an orange banner clears recovered connection/storage errors while preserving historical messages in the logs.
 - **Storage overview:** remote timelapse count/size, local backups and free destination-drive space.
 - **Optional storage estimate:** scan accessible printer files; partial results are clearly labeled.
-- **Shared settings:** edit the printer address, access code and actual Docker download destination in one screen.
+- **Shared settings:** automatically load the printer address, effective WSL user, actual Docker destination and cleanup mode. Toggle dry run with explicit confirmation before real deletion.
 - **Desktop integration:** dark/light themes, system tray, optional start with Windows and a desktop shortcut script.
 - **Demo mode:** explore the interface without connecting to WSL, Docker or a printer.
 
@@ -42,7 +43,7 @@ For an executable stored elsewhere, use `-ExecutablePath 'C:\Apps\BambuTimelapse
 ## Configure your printer
 
 - **WSL distribution is editable:** enter the name of an installed distribution, such as `Debian` or `Ubuntu`, and its Compose project directory. This selects where commands run; it does not install a distribution or move containers. Leave the WSL user blank to use that distribution's default user.
-- Click **Load Docker configuration** to read the current printer address and folder. The existing access code is never displayed.
+- Settings loads Docker configuration automatically. Click **Load Docker configuration** again after changing the WSL connection. The existing access code is never displayed.
 - Change the IP/hostname or destination, or enter a new code. **Blank code = keep the current code.**
 - Click **Save** and confirm service changes. Services may restart; existing videos stay in their current folder. New downloads use the new destination.
 
@@ -52,7 +53,7 @@ More details: [configuration, prerequisites and recovery](docs/SETUP.md).
 
 ## Safety and limitations
 
-- Connection changes require confirmation, private backups and the existing settings **`DRY_RUN=true`**, **`KEEP_REMOTE=true`** and a read-only mount of the **local backup folder** for cleanup.
+- Service changes require confirmation, private backups, **`KEEP_REMOTE=true`** and a read-only mount of the **local backup folder** for cleanup. Ordinary connection changes require dry-run mode. Explicit mode changes can enable real deletion after a separate warning.
 - Cleanup reads local backups to check them. Deletion on the printer would use separate FTPS permissions. The bundled cleanup example **only simulates deletions** and never deletes files. See [how cleanup access works](docs/SETUP.md#cleanup-access-and-deletion).
 - Existing credentials stay in WSL. New codes travel over process stdin and are not saved in Windows settings or command arguments. Private configuration and diagnostics are excluded from Git.
 - FTPS traffic is encrypted, but the printer certificate is **not currently verified**. Use a trusted local network. See [SECURITY.md](SECURITY.md).

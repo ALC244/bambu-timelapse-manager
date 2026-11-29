@@ -10,6 +10,7 @@ Windows 11 x64 application, C# / .NET 10 LTS, WPF and MVVM. UI, documentation an
 - Keep real infrastructure inspections read-only. Do not test stop/restart/reconfiguration on real services during downloads. Use demo mode and mocks.
 - Do not create a parallel Docker project. Only explicit user-confirmed application of settings may update `.env` and the app-managed override, with backups. Preserve the base Compose file and cleanup script.
 - Never disable `DRY_RUN`, change real cleanup quotas or delete videos without an explicit user request.
+- Test the cleanup-mode switch only in demo or with mocks. Implementing the switch does not authorize activating real deletion on the user's installation. Applying an explicit mode change must require UI confirmation and container-mode verification.
 - Use `ProcessStartInfo.ArgumentList`, never concatenated shell commands. Preserve cancellation, timeouts and stdout/stderr handling.
 - Keep slow disk/network work asynchronous; never block the WPF thread.
 - Report failed measurements as Unknown, never a substitute zero. Distinguish video size, quota and total-storage estimates.

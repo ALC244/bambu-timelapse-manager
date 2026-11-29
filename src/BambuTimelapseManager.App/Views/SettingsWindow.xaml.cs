@@ -11,10 +11,16 @@ public partial class SettingsWindow : Window
     public SettingsWindow(SettingsViewModel viewModel)
     {
         InitializeComponent();
+        Height = Math.Min(1020, SystemParameters.WorkArea.Height - 32);
+        MaxHeight = SystemParameters.WorkArea.Height;
         this.viewModel = viewModel;
         DataContext = viewModel;
         viewModel.Saved += () => DialogResult = true;
         SourceInitialized += (_, _) => ThemeService.ApplyTitleBar(this, viewModel.Theme);
+        Loaded += (_, _) =>
+        {
+            if (viewModel.LoadCommand.CanExecute(null)) viewModel.LoadCommand.Execute(null);
+        };
     }
     protected override void OnClosing(CancelEventArgs e)
     {

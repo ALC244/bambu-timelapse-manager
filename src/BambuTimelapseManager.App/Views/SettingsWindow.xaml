@@ -1,10 +1,10 @@
 <Window x:Class="BambuTimelapseManager.App.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings · Bambu Timelapse Manager" Width="680" Height="890" MinHeight="650" ResizeMode="CanResizeWithGrip"
+        Title="Settings · Bambu Timelapse Manager" Width="760" Height="1020" MinHeight="650" ResizeMode="CanResizeWithGrip"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="/Assets/app.ico"
         Style="{StaticResource {x:Type Window}}">
-    <Grid Margin="26">
+    <Grid Margin="22">
         <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,10,0">
             <TextBlock Text="Settings" FontSize="23" FontWeight="SemiBold"/>
@@ -14,17 +14,21 @@
                 <StackPanel><TextBlock Text="WSL distribution" Margin="0,0,0,6"/><TextBox Text="{Binding Distribution, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="WSL distribution"/></StackPanel>
                 <StackPanel Grid.Column="2"><TextBlock Text="WSL user (blank = default)" Margin="0,0,0,6"/><TextBox Text="{Binding User, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="WSL user"/></StackPanel>
             </Grid>
-            <TextBlock Text="Docker Compose directory (Linux)" Margin="0,16,0,6"/>
+            <TextBlock Text="{Binding EffectiveUserInfo}" Style="{StaticResource Muted}" FontSize="11" Margin="0,5,0,0"/>
+            <TextBlock Text="Docker Compose directory (Linux)" Margin="0,10,0,5"/>
             <TextBox Text="{Binding ComposeDirectory, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Docker Compose directory"/>
             <Button Content="Load Docker configuration" Command="{Binding LoadCommand}" HorizontalAlignment="Left" Margin="0,14,0,0" Style="{StaticResource SmallButton}"/>
             <TextBlock Text="{Binding ConfigurationInfo}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-            <TextBlock Text="Printer IP address or hostname" Margin="0,16,0,6"/>
+            <TextBlock Text="Printer IP address or hostname" Margin="0,10,0,5"/>
             <TextBox Text="{Binding PrinterHost, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Printer IP address"/>
-            <TextBlock Text="New access code (blank = keep current)" Margin="0,16,0,6"/>
+            <TextBlock Text="New access code (blank = keep current)" Margin="0,10,0,5"/>
             <PasswordBox x:Name="AccessCodeInput" PasswordChanged="AccessCode_Changed" Padding="10,7" Background="{DynamicResource InsetBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrush}" CaretBrush="{DynamicResource AccentBrush}" AutomationProperties.Name="New access code"/>
-            <TextBlock Text="Destination for new downloads (Windows)" Margin="0,16,0,6"/>
+            <TextBlock Text="Destination for new downloads (Windows)" Margin="0,10,0,5"/>
             <TextBox Text="{Binding VideoDirectory, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Video folder"/>
-            <Grid Margin="0,16,0,0">
+            <CheckBox Content="Dry run — simulate cleanup (DRY_RUN)" IsChecked="{Binding CleanupDryRun}" IsEnabled="{Binding CanEditCleanupMode}" Margin="0,14,0,0"/>
+            <TextBlock Text="{Binding CleanupModeInfo}" Foreground="{DynamicResource WarningBrush}" FontSize="11" TextWrapping="Wrap" Margin="20,4,0,0"/>
+            <TextBlock Text="Unchecked: allow the existing cleanup service to delete printer videos at its threshold. Save requires confirmation. Local backups stay protected. The bundled audit example never deletes." Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="20,4,0,0"/>
+            <Grid Margin="0,10,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <StackPanel><TextBlock Text="Status refresh interval (5–300 s)" Margin="0,0,0,6"/><TextBox Text="{Binding RefreshSeconds, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Refresh interval"/></StackPanel>
                 <StackPanel Grid.Column="2"><TextBlock Text="Appearance" Margin="0,0,0,6"/><ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" AutomationProperties.Name="Theme"/></StackPanel>

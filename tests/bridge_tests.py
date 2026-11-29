@@ -87,6 +87,7 @@ class ConfigurationTests(BridgeFixture):
         self.fail_once = False
         self.dry_run = 'true'
         self.keep_remote = 'true'
+        self.container_mode = 'true'
         self.source = '/mnt/c/Video Test'
         self.original_is_dir = Path.is_dir
         self.directory_mock = patch.object(Path, 'is_dir', lambda path: str(path) == self.source or self.original_is_dir(path))
@@ -108,16 +109,27 @@ class ConfigurationTests(BridgeFixture):
         elif args[:4] == ['docker', 'compose', 'config', '--format']:
             env = self.bridge['read_env']()
             source = env.get('BTM_VIDEO_DIRECTORY_WSL', '/mnt/c/old') if Path('compose.override.yaml').exists() else '/mnt/c/old'
+            override = json.loads(Path('compose.override.yaml').read_text().split('\n', 1)[1]) if Path('compose.override.yaml').exists() else {}
+            mode = override.get('services', {}).get('bambu-storage-cleanup', {}).get('environment', {}).get('DRY_RUN', self.dry_run)
             services = {}
             for name in self.bridge['SERVICES']:
                 services[name] = {'environment': {'PRINTER_HOST': env.get('PRINTER_HOST'), 'ACCESS_CODE': env.get('ACCESS_CODE'),
-                    'DRY_RUN': self.dry_run, 'KEEP_REMOTE': self.keep_remote},
+                    'DRY_RUN': mode, 'KEEP_REMOTE': self.keep_remote},
                     'volumes': [{'type': 'bind', 'source': source, 'target': '/data', 'read_only': name.endswith('cleanup')}]}
             result = json.dumps({'services': services})
         elif args[:3] == ['docker', 'compose', 'up']:
             self.started += 1
             if self.fail_once and self.started == 1:
                 return type('Result', (), {'returncode': 1, 'stdout': '', 'stderr': 'simulated Docker failure'})()
+            if Path('compose.override.yaml').exists():
+                override = json.loads(Path('compose.override.yaml').read_text().split('\n', 1)[1])
+                self.container_mode = override['services']['bambu-storage-cleanup'].get('environment', {}).get('DRY_RUN', self.dry_run)
+            else:
+                self.container_mode = self.dry_run
+        elif args[:3] == ['docker', 'compose', 'ps']:
+            result = 'fake-container'
+        elif args[:2] == ['docker', 'inspect']:
+            result = json.dumps([{'Config': {'Env': ['DRY_RUN=' + self.container_mode]}}])
         else:
             raise AssertionError('Unexpected process ' + repr(args[:4]))
         return type('Result', (), {'returncode': 0, 'stdout': result, 'stderr': ''})()
@@ -179,6 +191,50 @@ class ConfigurationTests(BridgeFixture):
         with self.assertRaises(RuntimeError):
             self.apply()
         self.assertEqual(0, self.started)
+
+    def test_explicit_mode_change_preserves_base_and_read_only_backups(self):
+        original = Path('compose.yaml').read_bytes()
+        self.apply(cleanupDryRun=False)
+        override = json.loads(Path('compose.override.yaml').read_text().split('\n', 1)[1])
+        cleanup = override['services']['bambu-storage-cleanup']
+        self.assertEqual('false', cleanup['environment']['DRY_RUN'])
+        self.assertTrue(cleanup['volumes'][0]['read_only'])
+        self.assertEqual(original, Path('compose.yaml').read_bytes())
+        self.assertEqual('false', self.bridge['compose_model']()['services']['bambu-storage-cleanup']['environment']['DRY_RUN'])
+        self.apply(cleanupDryRun=True)
+        self.assertTrue(self.bridge['configuration']()['cleanupDryRun'])
+
+    def test_mode_change_failure_restores_previous_mode(self):
+        self.fail_once = True
+        with self.assertRaises(RuntimeError):
+            self.apply(cleanupDryRun=False)
+        self.assertFalse(Path('compose.override.yaml').exists())
+        self.assertTrue(self.bridge['configuration']()['cleanupDryRun'])
+        self.assertEqual(2, self.started)
+
+    def test_mode_change_requires_a_boolean(self):
+        with self.assertRaises(RuntimeError):
+            self.apply(cleanupDryRun='false')
+        self.assertEqual(0, self.started)
+
+    def test_unverified_container_mode_rolls_back_before_reporting_success(self):
+        with patch.dict(self.bridge['configure'].__globals__, running_cleanup_mode=lambda: None):
+            with self.assertRaises(RuntimeError):
+                self.apply(cleanupDryRun=False)
+        self.assertFalse(Path('compose.override.yaml').exists())
+        self.assertEqual('true', self.container_mode)
+        self.assertEqual(2, self.started)
+
+    def test_explicit_mode_still_rejects_stale_revision(self):
+        with self.assertRaises(RuntimeError):
+            self.apply(cleanupDryRun=False, revision='stale')
+        self.assertEqual(0, self.started)
+
+    def test_regular_configuration_preserves_managed_dry_run_override(self):
+        self.dry_run = 'false'
+        self.apply(cleanupDryRun=True)
+        self.apply()
+        self.assertTrue(self.bridge['configuration']()['cleanupDryRun'])
 
     def test_docker_failure_restores_files_and_reapplies_previous_config(self):
         self.fail_once = True

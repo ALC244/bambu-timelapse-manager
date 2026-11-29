@@ -4,6 +4,13 @@
 
 - Clarify where to download and how to launch the executable, the editable WSL distribution setting, and local read-only backup access versus printer deletion permissions.
 
+## 0.4.0 — 2026-11-29
+
+- Cleanup dry-run switch with configured/container mode display, explicit deletion confirmation, private backups, post-apply verification and recovery.
+- Automatic configuration loading in Settings, effective WSL user display and a taller, more compact window that adapts to the available screen.
+- Current-problem banner uses orange and clears recovered probe errors independently; historical log errors stay in the logs.
+- Documented FIFO cleanup order and the distinction between persistent real-deletion mode and a manual storage check.
+
 ## 0.3.0 — 2026-11-29
 
 - English interface, validation messages, bridge errors, tray menu and confirmation dialog.

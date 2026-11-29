@@ -55,9 +55,14 @@ docker compose ps
 
 ## What Settings changes
 
+- Settings automatically loads the printer IP/hostname, destination, configured dry-run switch and container mode. The effective WSL user is displayed separately; leaving the editable user field blank preserves use of the distribution's default user.
+- **Dry run checked:** simulate cleanup. **Unchecked:** allow the existing cleanup service to delete printer videos according to its rules. Click Save and accept the explicit real-deletion warning to apply the change. Recreating services may immediately start a cleanup cycle; real-deletion mode remains enabled for later cycles. Changing the checkbox alone does not change Docker.
+- The app verifies the container's mode after applying an explicit mode change and restores the prior configuration if verification fails. Restoring files cannot undo a deletion already accepted by the printer.
+- The original cleanup script uses FIFO order: timestamped filenames are checked from oldest to newest, with the newest video excluded. At 30 decimal GB of printer timelapses it aims for 10 GB, considering only stable videos with verified local copies. Checks run hourly. The desktop app preserves that script and its thresholds; other cleanup implementations may have different rules. The bundled audit follows the same selection order but never deletes.
+- Use **Check storage** on the dashboard to request a cycle after reviewing the mode. In real-deletion or unknown mode, this requires another confirmation.
 - Private values live in the Compose project's `.env`: `PRINTER_HOST`, `ACCESS_CODE` and `BTM_VIDEO_DIRECTORY_WSL`.
 - The app creates its own marked `compose.override.yaml` to replace the two `/data` bind mounts. Cleanup's access to the local backup folder stays read-only. The base Compose file and cleanup script are kept intact.
-- Applying changes requires a standard `compose.yaml`/`compose.yml`, `DRY_RUN=true`, `KEEP_REMOTE=true` and images already available locally.
+- Applying changes requires a standard `compose.yaml`/`compose.yml`, `KEEP_REMOTE=true` and images already available locally. Connection changes require `DRY_RUN=true`; explicitly confirmed mode changes can enable real deletion.
 - A custom override or `COMPOSE_FILE` configuration is refused rather than overwritten. Manage those installations manually.
 - The app checks for external changes since loading, validates the effective configuration, then runs `up -d --no-build --no-deps --pull never` for the two services.
 - Files are backed up privately in `.btm-backups/` before changes. Failed updates restore the previous files and attempt to reapply the previous service configuration.
@@ -75,6 +80,7 @@ docker compose ps
 
 - **WSL/Docker unavailable:** check the distribution, optional user, Compose path and Docker integration.
 - **FTPS unavailable:** check power, network access, port 990 and the access code. Measurements remain Unknown when a request fails.
+- **Current issue banner:** storage/connection warnings clear when the relevant probe succeeds again. Historical service errors remain in the log. A successful Docker status probe does not hide an unresolved FTPS or disk error.
 - **Unknown last sync/check:** the event was not observed in the available log tail; it does not mean it never happened.
 - **Configuration changed:** click Load Docker configuration again before saving.
 - **Interrupted reconfiguration:** check service status. If automatic recovery failed, restore the relevant private `.env` and managed override from `.btm-backups/`, then reapply the known configuration manually when downloads can be interrupted.

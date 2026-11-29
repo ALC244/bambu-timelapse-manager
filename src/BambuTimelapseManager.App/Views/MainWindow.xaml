@@ -107,9 +107,9 @@
             </Button>
         </Grid>
 
-        <Border Grid.Row="4" Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="10,7" Margin="0,0,0,12" Visibility="{Binding HasError, Converter={StaticResource BoolVisibility}}">
+        <Border Grid.Row="4" Background="{DynamicResource WarningSoftBrush}" CornerRadius="6" Padding="10,7" Margin="0,0,0,12" Visibility="{Binding HasError, Converter={StaticResource BoolVisibility}}">
             <DockPanel>
-                <TextBlock Text="Last error: " Foreground="{DynamicResource WarningBrush}" FontSize="11" FontWeight="SemiBold"/>
+                <TextBlock Text="Current issue: " Foreground="{DynamicResource WarningBrush}" FontSize="11" FontWeight="SemiBold"/>
                 <TextBlock Text="{Binding LastError}" Foreground="{DynamicResource WarningBrush}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding LastError}"/>
             </DockPanel>
         </Border>

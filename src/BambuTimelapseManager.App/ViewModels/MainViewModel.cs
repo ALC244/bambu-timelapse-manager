@@ -37,6 +37,7 @@ public sealed class MainViewModel : ObservableObject
     private bool autoScroll = true;
     private string statusMessage = "Connecting to services…";
     private string lastError = "";
+    private readonly ActiveErrors activeErrors = new();
     private string usbEstimateText = "Total storage usage: not estimated";
     private string usbEstimateDetail = "Timelapse size is only part of total printer storage usage.";
 
@@ -201,7 +202,8 @@ public sealed class MainViewModel : ObservableObject
             token.ThrowIfCancellationRequested();
             SyncService.Update(snapshot.Containers.FirstOrDefault(x => x.Service == ServiceNames.Sync), snapshot.DockerAvailable);
             CleanupService.Update(snapshot.Containers.FirstOrDefault(x => x.Service == ServiceNames.Cleanup), snapshot.DockerAvailable);
-            if (snapshot.Error is { } error) { LastError = error; if (!IsBusy) StatusMessage = error; }
+            UpdateError("runtime", snapshot.Error);
+            if (snapshot.Error is { } error) { if (!IsBusy) StatusMessage = error; }
             else if (!IsBusy) StatusMessage = IsDemo ? "Demo · simulated data" : $"Last refreshed at {DateTime.Now:HH:mm:ss}";
             RaiseDashboard();
         }
@@ -216,8 +218,8 @@ public sealed class MainViewModel : ObservableObject
             local = await storage.ReadLocalAsync(token);
             RaiseStorage();
             remote = await remoteTask;
-            if (remote.Error is { } error) LastError = "FTPS : " + error;
-            if (local.Error is { } localError) LastError = localError;
+            UpdateError("ftps", remote.Error is { } error ? "FTPS: " + error : null);
+            UpdateError("disk", local.Error);
             RaiseStorage();
         }
         finally { storageGate.Release(); }
@@ -247,6 +249,7 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             await docker.ExecuteAsync(action, operation.Token);
+            UpdateError("operation", null);
             AppendLog(new(DateTimeOffset.Now, "app", LogLevel.Success, "Docker command completed: " + action));
             StatusMessage = "Command sent · checking service status";
         }
@@ -268,6 +271,7 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             var estimate = await storage.EstimateUsbAsync(operation.Token);
+            UpdateError("operation", estimate.Error);
             UsbEstimateText = estimate.Bytes is { } bytes ? $"Estimated total usage: {Size(bytes)}{(estimate.Complete ? "" : " (partial)")}" : "Total storage usage: unknown";
             UsbEstimateDetail = estimate.Bytes is not null ?
                 $"{estimate.Files} accessible files in {estimate.Directories} folders. Excludes inaccessible files and filesystem overhead. " + estimate.Error : estimate.Error ?? "Measurement unavailable.";
@@ -279,16 +283,23 @@ public sealed class MainViewModel : ObservableObject
 
     public async Task<PrinterConfiguration> ReadConfigurationAsync(AppSettings connection)
     {
-        if (IsDemo) return new("printer.local", true, connection.VideoDirectory, "demo-revision");
+        if (IsDemo) return new("printer.local", true, connection.VideoDirectory, "demo-revision", true, "demo", true);
         return await new ConfigurationService(new WslService(new ProcessRunner(), connection)).ReadAsync();
     }
 
     public async Task ApplySettingsAsync(AppSettings updated, ConfigurationChange? change = null)
     {
+        if (IsBusy) throw new InvalidOperationException("Wait for the current operation to finish before saving settings.");
         if (updated.Validate() is { } validation) throw new ArgumentException(validation);
         if (change is not null)
         {
-            if (!confirm("Apply the printer address, access code and folder to both Docker services?\n\nServices may be recreated and a download interrupted. Existing videos will stay in their current folder. Cleanup will remain in dry-run mode.\n\nA private configuration backup will be kept in WSL."))
+            var modeWarning = change.CleanupDryRun switch
+            {
+                false => "REAL DELETION: dry run will be disabled. The existing cleanup service may immediately delete printer videos if its threshold is reached. This mode stays enabled for future cycles. Verify your backups first.",
+                true => "Cleanup will be switched to dry-run mode. Deletions already accepted by the printer cannot be undone.",
+                _ => "Cleanup mode will be preserved."
+            };
+            if (!confirm("Apply these settings to both Docker services?\n\n" + modeWarning + "\n\nServices may be recreated and a download interrupted. Existing PC videos stay in their folder. A private configuration backup will be kept in WSL."))
                 throw new InvalidOperationException("Service configuration change canceled.");
         }
         var startupChanged = updated.StartWithWindows != Settings.StartWithWindows;
@@ -317,7 +328,7 @@ public sealed class MainViewModel : ObservableObject
         Settings = updated;
         ThemeService.Apply(updated.Theme);
         snapshot = null; remote = null; local = null; lastSync = null; lastCheck = null;
-        Logs.Clear(); LastError = ""; LogsConnected = false;
+        Logs.Clear(); activeErrors.Clear(); LastError = ""; LogsConnected = false;
         UsbEstimateText = "Total storage usage: not estimated";
         UsbEstimateDetail = "Timelapse size is only part of total printer storage usage.";
         RaiseDashboard(); RaiseStorage(); Raise(nameof(VideoPath)); Raise(nameof(ComposePath)); Raise(nameof(RefreshText));
@@ -325,10 +336,16 @@ public sealed class MainViewModel : ObservableObject
         Start();
     }
 
+    private void UpdateError(string source, string? error)
+    {
+        activeErrors.Update(source, error);
+        LastError = activeErrors.Message;
+    }
+
     public void ReportError(Exception error)
     {
         if (!dispatcher.CheckAccess()) { _ = dispatcher.InvokeAsync(() => ReportError(error)); return; }
-        LastError = SecretRedactor.Redact(error.Message);
+        UpdateError("operation", SecretRedactor.Redact(error.Message));
         StatusMessage = LastError;
         AppendLog(new(DateTimeOffset.Now, "app", LogLevel.Error, LastError));
     }
@@ -340,7 +357,7 @@ public sealed class MainViewModel : ObservableObject
         { lastSync = entry.Timestamp; Raise(nameof(LastSyncText)); }
         if (LogParser.IsStorageCheck(entry) && (lastCheck is null || entry.Timestamp > lastCheck))
         { lastCheck = entry.Timestamp; Raise(nameof(LastCheckText)); }
-        if (entry.Level == LogLevel.Error) LastError = entry.Formatted;
+        // Historical log errors stay in the log, not in the current-problem banner.
         Raise(nameof(LogCountText));
     }
     private bool FilterLog(object item)

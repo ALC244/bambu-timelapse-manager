@@ -4,6 +4,7 @@ Executed in memory in WSL. Existing credentials never leave Linux.
 New credentials arrive on stdin only, never in argv, logs or Windows settings.
 """
 import json
+import getpass
 import fcntl
 import hashlib
 import os
@@ -115,6 +116,16 @@ def bindings(model):
     return found[0]
 
 
+def running_cleanup_mode():
+    ids = compose('ps', '--all', '--quiet', SERVICES[1]).split()
+    if len(ids) != 1:
+        return None
+    containers = json.loads(run(['docker', 'inspect', ids[0]]))
+    env = dict(item.split('=', 1) for item in containers[0].get('Config', {}).get('Env', []) if '=' in item)
+    value = env.get('DRY_RUN', '').lower()
+    return True if value == 'true' else False if value == 'false' else None
+
+
 def configuration():
     before = revision()
     model = compose_model()
@@ -122,7 +133,15 @@ def configuration():
     env = model['services'][SERVICES[0]].get('environment', {})
     if before != revision():
         raise RuntimeError('Configuration changed during loading. Reload it.')
+    mode = str(model['services'][SERVICES[1]].get('environment', {}).get('DRY_RUN', '')).lower()
+    try:
+        running_mode = running_cleanup_mode()
+    except Exception:
+        running_mode = None
     return {'printerHost': env.get('PRINTER_HOST', ''), 'hasAccessCode': bool(env.get('ACCESS_CODE')),
+            'cleanupDryRun': True if mode == 'true' else False if mode == 'false' else None,
+            'effectiveWslUser': getpass.getuser(),
+            'runningCleanupDryRun': running_mode,
             'videoDirectory': run(['wslpath', '-w', source]).strip(), 'revision': before}
 
 
@@ -161,6 +180,9 @@ def configure():
     host = request.get('printerHost', '')
     password = request.get('accessCode', '')
     destination = request.get('videoDirectory', '')
+    requested_mode = request.get('cleanupDryRun')
+    if requested_mode is not None and type(requested_mode) is not bool:
+        raise RuntimeError('Cleanup dry-run mode must be a boolean.')
     if password:
         SECRETS.append(password)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]{0,252}', host):
@@ -185,7 +207,8 @@ def configure():
         bindings(before)
         cleanup_env = before['services'][SERVICES[1]].get('environment', {})
         sync_env = before['services'][SERVICES[0]].get('environment', {})
-        if str(cleanup_env.get('DRY_RUN', '')).lower() != 'true' or str(sync_env.get('KEEP_REMOTE', '')).lower() != 'true':
+        current_mode = str(cleanup_env.get('DRY_RUN', '')).lower()
+        if (current_mode != 'true' and requested_mode is None) or current_mode not in ('true', 'false') or str(sync_env.get('KEEP_REMOTE', '')).lower() != 'true':
             raise RuntimeError('Apply changes only when existing services use DRY_RUN=true and KEEP_REMOTE=true.')
         source = run(['wslpath', '-u', destination]).strip()
         if not source.startswith('/mnt/') or not Path(source).is_dir():
@@ -203,6 +226,13 @@ def configure():
         expected_code = password or ENV['ACCESS_CODE']
         managed = {'services': {name: {'volumes': [{'type': 'bind', 'source': '${BTM_VIDEO_DIRECTORY_WSL}',
                     'target': '/data', 'read_only': name == SERVICES[1]}]} for name in SERVICES}}
+        if requested_mode is not None:
+            managed['services'][SERVICES[1]]['environment'] = {'DRY_RUN': str(requested_mode).lower()}
+        elif previous_override is not None:
+            previous_managed = json.loads(previous_override.decode().split('\n', 1)[1])
+            mode_override = previous_managed.get('services', {}).get(SERVICES[1], {}).get('environment', {}).get('DRY_RUN')
+            if mode_override is not None:
+                managed['services'][SERVICES[1]]['environment'] = {'DRY_RUN': mode_override}
         backup_root = Path('.btm-backups')
         if backup_root.is_symlink():
             raise RuntimeError('Invalid backup directory.')
@@ -227,10 +257,13 @@ def configure():
                 effective = after['services'][name].get('environment', {})
                 if effective.get('PRINTER_HOST') != host or effective.get('ACCESS_CODE') != expected_code:
                     raise RuntimeError('Compose must read PRINTER_HOST and ACCESS_CODE from .env without overrides elsewhere.')
-            if after['services'][SERVICES[1]].get('environment', {}).get('DRY_RUN') != cleanup_env.get('DRY_RUN'):
+            expected_mode = str(requested_mode).lower() if requested_mode is not None else current_mode
+            if str(after['services'][SERVICES[1]].get('environment', {}).get('DRY_RUN', '')).lower() != expected_mode:
                 raise RuntimeError('The cleanup mode changed. Configuration update refused.')
             attempted = True
             compose('up', '-d', '--no-build', '--no-deps', '--pull', 'never', *SERVICES)
+            if requested_mode is not None and running_cleanup_mode() is not requested_mode:
+                raise RuntimeError('The container cleanup mode could not be verified.')
         except Exception:
             atomic_write(env_path, previous_env)
             if previous_override is None:

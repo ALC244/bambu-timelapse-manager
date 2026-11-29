@@ -12,7 +12,7 @@
 
 - FTPS uses the printer's self-signed certificate without validating its identity. Traffic is encrypted; server identity is not authenticated. Use a trusted local network. Certificate/public-key pinning remains a future improvement.
 - Development executables are unsigned.
-- Guided configuration requires `DRY_RUN=true`, `KEEP_REMOTE=true` and a read-only mount of the local backup folder for cleanup. This mount does not govern FTPS deletion permissions on the printer. The bundled cleanup example never deletes files. Custom Compose overrides are refused rather than overwritten.
+- Guided configuration requires `KEEP_REMOTE=true` and a read-only mount of the local backup folder for cleanup. Ordinary connection changes require `DRY_RUN=true`. Explicit mode changes can disable dry run after a warning and user confirmation. This mount does not govern FTPS deletion permissions on the printer. The bundled cleanup example never deletes files. Custom Compose overrides are refused rather than overwritten.
 - A system interruption during reconfiguration can require manual restoration from `.btm-backups/`. Check Docker state after an interrupted update.
 
 ## Before publishing or sharing

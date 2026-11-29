@@ -51,6 +51,15 @@ public sealed class ConfigurationTests
         Assert.DoesNotContain("ABCD1234", string.Join(" ", captured.Arguments));
         Assert.DoesNotContain("ABCD1234", captured.ToString()); Assert.DoesNotContain("ABCD1234", change.ToString());
     }
+    [Fact]
+    public async Task SendsExplicitFalseModeWithoutConvertingItToMissing()
+    {
+        ProcessRequest? captured = null;
+        var runner = new StubRunner((request, _) => { captured = request; return Task.FromResult(new ProcessResult(0, "{}", "")); });
+        await new ConfigurationService(new(runner, Settings)).ApplyAsync(new(Settings, "printer.local", "", "revision", false));
+        using var input = System.Text.Json.JsonDocument.Parse(captured!.Input!);
+        Assert.False(input.RootElement.GetProperty("cleanupDryRun").GetBoolean());
+    }
     [Theory]
     [InlineData("printer.local", "", "revision", true)]
     [InlineData("printer.local", "ABCD1234", "revision", true)]

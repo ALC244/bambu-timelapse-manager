@@ -24,6 +24,7 @@
 - Demo uses simulated state and actions; no WSL, Docker or FTPS commands are run.
 - `--screenshots` requires `--demo`, forces fictitious paths/hostnames and bypasses real user preferences.
 - Screenshots render the actual WPF views, not the surrounding desktop. The mode also checks renamed log filters, configuration loading, both themes, the confirmation view and binding errors, then exits.
+- Capture also checks automatic IP/user/mode loading, explicit false-mode requests and cancellation of the real-deletion confirmation before any preferences are written. Warning banners and the deletion confirmation are included in the output images.
 - When invoking this WinExe from a script, use `Start-Process -Wait -PassThru` and check its exit code. Failed captures write `capture-error.txt` in the output directory; never publish that error report without review.
 - Regenerate the Windows icon from the source logo with `./tools/update-icon.ps1`.
 

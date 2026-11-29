@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using BambuTimelapseManager.App.ViewModels;
 using BambuTimelapseManager.App.Views;
 using BambuTimelapseManager.Core.Models;
+using BambuTimelapseManager.Core.Services;
 
 namespace BambuTimelapseManager.App.Infrastructure;
 
@@ -43,23 +44,52 @@ public sealed class DocumentationCapture : IDisposable
         SaveContent(window, Path.Combine(directory, "dashboard.png"));
 
         var settingsModel = new SettingsViewModel(model.Settings, model.ReadConfigurationAsync, (_, _) => Task.CompletedTask);
-        var settingsWindow = new SettingsWindow(settingsModel) { Owner = window, Height = 960 };
+        var settingsWindow = new SettingsWindow(settingsModel) { Owner = window };
         settingsWindow.Show();
-        settingsModel.LoadCommand.Execute(null);
         await IdleAsync(settingsWindow);
         if (settingsModel.IsSaving || settingsModel.Error.Length > 0 || settingsModel.PrinterHost != "printer.local")
             throw new InvalidOperationException("Demo configuration did not load correctly.");
+        if (settingsModel.CleanupDryRun != true || !settingsModel.EffectiveUserInfo.Contains("demo"))
+            throw new InvalidOperationException("Cleanup mode or effective WSL user did not load.");
         SaveContent(settingsWindow, Path.Combine(directory, "settings.png"));
         settingsWindow.Close();
+
+        ConfigurationChange? requestedChange = null;
+        var modeModel = new SettingsViewModel(model.Settings, model.ReadConfigurationAsync,
+            (_, change) => { requestedChange = change; return Task.CompletedTask; });
+        modeModel.LoadCommand.Execute(null);
+        await IdleAsync(window);
+        modeModel.CleanupDryRun = false;
+        modeModel.SaveCommand.Execute(null);
+        await IdleAsync(window);
+        if (requestedChange?.CleanupDryRun != false) throw new InvalidOperationException("Cleanup switch did not send an explicit mode change.");
+        string? confirmationText = null;
+        var preferencesPath = Path.Combine(directory, "canceled-settings.json");
+        var cancelModel = new MainViewModel(model.Settings, true, new SettingsService(preferencesPath), window.Dispatcher,
+            message => { confirmationText = message; return false; });
+        try
+        {
+            await cancelModel.ApplySettingsAsync(model.Settings, requestedChange);
+            throw new InvalidOperationException("Canceled cleanup change was accepted.");
+        }
+        catch (InvalidOperationException error) when (error.Message == "Service configuration change canceled.") { }
+        if (File.Exists(preferencesPath) || confirmationText?.Contains("REAL DELETION") != true)
+            throw new InvalidOperationException("Cleanup activation confirmation regression.");
 
         ThemeService.Apply("Light");
         await IdleAsync(window);
         SaveContent(window, Path.Combine(directory, "dashboard-light.png"));
+        model.ReportError(new InvalidOperationException("Demo: printer unavailable. This banner shows current issues; historical errors remain in the logs."));
+        await IdleAsync(window);
+        SaveContent(window, Path.Combine(directory, "connection-warning-light.png"));
         ThemeService.Apply("Dark");
+        await IdleAsync(window);
+        SaveContent(window, Path.Combine(directory, "connection-warning.png"));
 
-        var confirmation = new ConfirmationWindow("Apply the printer address, access code and folder to both Docker services?\n\nServices may be recreated and a download interrupted. Existing videos will stay in their current folder. Cleanup will remain in dry-run mode.\n\nA private configuration backup will be kept in WSL.") { Owner = window };
+        var confirmation = new ConfirmationWindow(confirmationText!) { Owner = window };
         confirmation.Show();
         await IdleAsync(confirmation);
+        SaveContent(confirmation, Path.Combine(directory, "cleanup-confirmation.png"));
         confirmation.Close();
 
         listener.Flush();
