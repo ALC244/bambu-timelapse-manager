@@ -80,7 +80,7 @@ def audit():
 
 
 if __name__ == '__main__':
-    log('Simulation only: this example never deletes remote files')
+    log('Dry run only: this example never deletes remote files')
     while True:
         try:
             audit()

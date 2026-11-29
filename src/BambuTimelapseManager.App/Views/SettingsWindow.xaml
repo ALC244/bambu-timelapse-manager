@@ -1,48 +1,46 @@
 <Window x:Class="BambuTimelapseManager.App.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Paramètres · Bambu Timelapse Manager" Width="680" Height="890" MinHeight="650" ResizeMode="CanResizeWithGrip"
+        Title="Settings · Bambu Timelapse Manager" Width="680" Height="890" MinHeight="650" ResizeMode="CanResizeWithGrip"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="/Assets/app.ico"
         Style="{StaticResource {x:Type Window}}">
     <Grid Margin="26">
         <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,10,0">
-            <TextBlock Text="Paramètres" FontSize="23" FontWeight="SemiBold"/>
-            <TextBlock Text="Connexion aux services existants" Style="{StaticResource Muted}" Margin="0,5,0,21"/>
+            <TextBlock Text="Settings" FontSize="23" FontWeight="SemiBold"/>
+            <TextBlock Text="Connect to existing services" Style="{StaticResource Muted}" Margin="0,5,0,21"/>
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <StackPanel><TextBlock Text="Distribution WSL" Margin="0,0,0,6"/><TextBox Text="{Binding Distribution, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Distribution WSL"/></StackPanel>
-                <StackPanel Grid.Column="2"><TextBlock Text="Utilisateur WSL (vide = par défaut)" Margin="0,0,0,6"/><TextBox Text="{Binding User, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Utilisateur WSL"/></StackPanel>
+                <StackPanel><TextBlock Text="WSL distribution" Margin="0,0,0,6"/><TextBox Text="{Binding Distribution, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="WSL distribution"/></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Text="WSL user (blank = default)" Margin="0,0,0,6"/><TextBox Text="{Binding User, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="WSL user"/></StackPanel>
             </Grid>
-            <TextBlock Text="Répertoire Docker Compose (Linux)" Margin="0,16,0,6"/>
-            <TextBox Text="{Binding ComposeDirectory, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Répertoire Docker Compose"/>
-            <Button Content="Charger la configuration Docker" Command="{Binding LoadCommand}" HorizontalAlignment="Left" Margin="0,14,0,0" Style="{StaticResource SmallButton}"/>
+            <TextBlock Text="Docker Compose directory (Linux)" Margin="0,16,0,6"/>
+            <TextBox Text="{Binding ComposeDirectory, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Docker Compose directory"/>
+            <Button Content="Load Docker configuration" Command="{Binding LoadCommand}" HorizontalAlignment="Left" Margin="0,14,0,0" Style="{StaticResource SmallButton}"/>
             <TextBlock Text="{Binding ConfigurationInfo}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-            <TextBlock Text="IP ou nom d’hôte de l’imprimante" Margin="0,16,0,6"/>
-            <TextBox Text="{Binding PrinterHost, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="IP de l’imprimante"/>
-            <TextBlock Text="Nouveau code d’accès (vide = conserver l’existant)" Margin="0,16,0,6"/>
-            <PasswordBox x:Name="AccessCodeInput" PasswordChanged="AccessCode_Changed" Padding="10,7" Background="{DynamicResource InsetBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrush}" CaretBrush="{DynamicResource AccentBrush}" AutomationProperties.Name="Nouveau code d’accès"/>
-            <TextBlock Text="Destination des prochains téléchargements (Windows)" Margin="0,16,0,6"/>
-            <TextBox Text="{Binding VideoDirectory, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Dossier des vidéos"/>
+            <TextBlock Text="Printer IP address or hostname" Margin="0,16,0,6"/>
+            <TextBox Text="{Binding PrinterHost, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Printer IP address"/>
+            <TextBlock Text="New access code (blank = keep current)" Margin="0,16,0,6"/>
+            <PasswordBox x:Name="AccessCodeInput" PasswordChanged="AccessCode_Changed" Padding="10,7" Background="{DynamicResource InsetBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrush}" CaretBrush="{DynamicResource AccentBrush}" AutomationProperties.Name="New access code"/>
+            <TextBlock Text="Destination for new downloads (Windows)" Margin="0,16,0,6"/>
+            <TextBox Text="{Binding VideoDirectory, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Video folder"/>
             <Grid Margin="0,16,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <StackPanel><TextBlock Text="Actualisation des états (5 à 300 s)" Margin="0,0,0,6"/><TextBox Text="{Binding RefreshSeconds, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Fréquence d’actualisation"/></StackPanel>
-                <StackPanel Grid.Column="2"><TextBlock Text="Apparence" Margin="0,0,0,6"/><ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" AutomationProperties.Name="Thème"/></StackPanel>
+                <StackPanel><TextBlock Text="Status refresh interval (5–300 s)" Margin="0,0,0,6"/><TextBox Text="{Binding RefreshSeconds, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Refresh interval"/></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Text="Appearance" Margin="0,0,0,6"/><ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" AutomationProperties.Name="Theme"/></StackPanel>
             </Grid>
-            <CheckBox Content="Démarrer avec Windows" IsChecked="{Binding StartWithWindows}" Margin="0,20,0,0"/>
-            <TextBlock Text="Conservez l’exécutable dans un dossier stable après activation." Style="{StaticResource Muted}" FontSize="11" Margin="20,4,0,0"/>
-            <CheckBox Content="Réduire dans la zone de notification" IsChecked="{Binding MinimizeToTray}" Margin="0,14,0,0"/>
-            <TextBlock Text="Fermer la fenêtre quitte l’application. Le bouton Réduire la conserve dans la zone de notification." Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="20,4,0,0"/>
-            <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoftBrush}" Margin="0,20,0,0" Padding="12">
-                <TextBlock Text="Le code existant n’est jamais affiché. Les changements de connexion sont appliqués aux services après confirmation. Les sauvegardes privées restent dans WSL et le nettoyage reste en simulation." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
-            </Border>
+            <CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}" Margin="0,20,0,0"/>
+            <TextBlock Text="Keep the executable in the same folder after enabling this." Style="{StaticResource Muted}" FontSize="11" Margin="20,4,0,0"/>
+            <CheckBox Content="Minimize to the system tray" IsChecked="{Binding MinimizeToTray}" Margin="0,14,0,0"/>
+            <TextBlock Text="Closing the window quits the app. Minimize keeps it in the system tray." Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="20,4,0,0"/>
+            <TextBlock Text="Service changes require confirmation. Private backups stay in WSL." Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,14,0,0"/>
         </StackPanel></ScrollViewer>
         <TextBlock Grid.Row="1" Text="{Binding Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" Margin="0,12,0,0"/>
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <TextBlock Text="Enregistrement…" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,15,0" Visibility="{Binding IsSaving, Converter={StaticResource BoolVisibility}}"/>
-            <Button Content="Annuler" IsCancel="True" Click="Cancel_Click" MinWidth="100"/>
-            <Button Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}" MinWidth="116" Margin="10,0,0,0" IsDefault="True" AutomationProperties.Name="Enregistrer">
-                <TextBlock Text="Enregistrer" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+            <TextBlock Text="Saving…" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,15,0" Visibility="{Binding IsSaving, Converter={StaticResource BoolVisibility}}"/>
+            <Button Content="Cancel" IsCancel="True" Click="Cancel_Click" MinWidth="100"/>
+            <Button Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}" MinWidth="116" Margin="10,0,0,0" IsDefault="True" AutomationProperties.Name="Save">
+                <TextBlock Text="Save" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
             </Button>
         </StackPanel>
     </Grid>

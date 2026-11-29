@@ -49,9 +49,9 @@ def redact(value):
     if not isinstance(value, str):
         return value
     for secret in SECRETS:
-        value = value.replace(secret, '[masque]').replace(quote(secret, safe=''), '[masque]')
-    value = re.sub(r'''(?i)(\b(?:ACCESS_CODE|PASSWORD|PASSWD|TOKEN|SECRET|API_KEY)\b["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)''', r'\1[masque]', value)
-    value = re.sub(r'(?i)(ftps?://)[^\s/@]+:[^\s/@]+@', r'\1[masque]@', value)
+        value = value.replace(secret, '[redacted]').replace(quote(secret, safe=''), '[redacted]')
+    value = re.sub(r'''(?i)(\b(?:ACCESS_CODE|PASSWORD|PASSWD|TOKEN|SECRET|API_KEY)\b["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)''', r'\1[redacted]', value)
+    value = re.sub(r'(?i)(ftps?://)[^\s/@]+:[^\s/@]+@', r'\1[redacted]@', value)
     return value
 
 
@@ -63,9 +63,9 @@ def run(args, timeout=25, input_text=None):
     result = subprocess.run(args, input=input_text, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, encoding='utf-8', errors='replace', timeout=timeout)
     if result.returncode:
-        raise RuntimeError(redact(result.stderr.strip()[:1500]) or 'Commande indisponible.')
+        raise RuntimeError(redact(result.stderr.strip()[:1500]) or 'Command unavailable.')
     if len(result.stdout) > 4_000_000:
-        raise RuntimeError('Reponse trop volumineuse : resultat inconnu.')
+        raise RuntimeError('Response too large; result is unknown.')
     return result.stdout
 
 
@@ -91,7 +91,7 @@ def revision():
     for name in ('compose.yaml', 'compose.yml', '.env', 'compose.override.yaml', 'compose.override.yml'):
         path = Path(name)
         if path.is_symlink():
-            raise RuntimeError('Les fichiers de configuration ne doivent pas etre des liens symboliques.')
+            raise RuntimeError('Configuration files must not be symbolic links.')
         stat = path.stat() if path.exists() else None
         metadata.append((name, (stat.st_mtime_ns, stat.st_size, stat.st_ino) if stat else None))
     # Only file metadata is hashed, never the low-entropy access code.
@@ -103,15 +103,15 @@ def bindings(model):
     for name in SERVICES:
         service = model.get('services', {}).get(name)
         if not service:
-            raise RuntimeError('Les deux services attendus doivent exister dans ce projet Compose.')
+            raise RuntimeError('Both expected services must exist in this Compose project.')
         volumes = [v for v in service.get('volumes', []) if v.get('target') == '/data']
         if len(volumes) != 1 or volumes[0].get('type') != 'bind':
-            raise RuntimeError('Chaque service doit posseder un montage de dossier vers /data.')
+            raise RuntimeError('Each service must have a bind mount targeting /data.')
         if name == SERVICES[1] and not volumes[0].get('read_only', False):
-            raise RuntimeError('Le dossier des sauvegardes du nettoyage doit etre monte en lecture seule.')
+            raise RuntimeError('The cleanup backup folder must be mounted read-only.')
         found.append(volumes[0]['source'])
     if found[0] != found[1]:
-        raise RuntimeError('Les deux services doivent utiliser le meme dossier de sauvegarde.')
+        raise RuntimeError('Both services must use the same backup folder.')
     return found[0]
 
 
@@ -121,7 +121,7 @@ def configuration():
     source = bindings(model)
     env = model['services'][SERVICES[0]].get('environment', {})
     if before != revision():
-        raise RuntimeError('Configuration modifiee pendant la lecture. Rechargez-la.')
+        raise RuntimeError('Configuration changed during loading. Reload it.')
     return {'printerHost': env.get('PRINTER_HOST', ''), 'hasAccessCode': bool(env.get('ACCESS_CODE')),
             'videoDirectory': run(['wslpath', '-w', source]).strip(), 'revision': before}
 
@@ -164,48 +164,48 @@ def configure():
     if password:
         SECRETS.append(password)
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]{0,252}', host):
-        raise RuntimeError('IP ou nom d\'hote invalide.')
+        raise RuntimeError('Invalid IP address or hostname.')
     if password and not re.fullmatch(r'[A-Za-z0-9]{8,64}', password):
-        raise RuntimeError('Code d\'acces invalide : 8 a 64 caracteres alphanumeriques requis.')
+        raise RuntimeError('Invalid access code: use 8 to 64 alphanumeric characters.')
     if not re.match(r'^[A-Za-z]:[\\/]', destination) or any(ord(c) < 32 for c in destination):
-        raise RuntimeError('Choisissez un dossier absolu sur un lecteur Windows local.')
+        raise RuntimeError('Choose an absolute folder path on a local Windows drive.')
     if not any(Path(p).is_file() for p in ('compose.yaml', 'compose.yml')) or ENV.get('COMPOSE_FILE') or os.getenv('COMPOSE_FILE'):
-        raise RuntimeError('La modification guidee exige un compose.yaml ou compose.yml standard, sans COMPOSE_FILE.')
+        raise RuntimeError('Guided setup requires a standard compose.yaml or compose.yml with no COMPOSE_FILE override.')
     revision()  # Reject symbolic links before opening any configuration content.
     override = Path('compose.override.yaml')
     if Path('compose.override.yml').exists() or (override.exists() and not override.read_text().startswith(MANAGED)):
-        raise RuntimeError('Un override personnalise existe deja : modification automatique refusee.')
+        raise RuntimeError('A custom Compose override already exists. Automatic changes are disabled.')
     if Path('.btm-config.lock').is_symlink():
-        raise RuntimeError('Fichier de verrouillage invalide.')
+        raise RuntimeError('Invalid lock file.')
     with open('.btm-config.lock', 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if request.get('revision') != revision():
-            raise RuntimeError('La configuration a change depuis son chargement. Rechargez-la avant de continuer.')
+            raise RuntimeError('Configuration has changed since loading. Reload it before continuing.')
         before = compose_model()
         bindings(before)
         cleanup_env = before['services'][SERVICES[1]].get('environment', {})
         sync_env = before['services'][SERVICES[0]].get('environment', {})
         if str(cleanup_env.get('DRY_RUN', '')).lower() != 'true' or str(sync_env.get('KEEP_REMOTE', '')).lower() != 'true':
-            raise RuntimeError('Appliquez cette modification uniquement avec DRY_RUN=true et KEEP_REMOTE=true dans les services existants.')
+            raise RuntimeError('Apply changes only when existing services use DRY_RUN=true and KEEP_REMOTE=true.')
         source = run(['wslpath', '-u', destination]).strip()
         if not source.startswith('/mnt/') or not Path(source).is_dir():
-            raise RuntimeError('Le dossier choisi doit deja exister et etre accessible dans WSL sous /mnt/.')
+            raise RuntimeError('The selected folder must already exist and be accessible under /mnt/ in WSL.')
         env_path = Path('.env')
         if not env_path.is_file():
-            raise RuntimeError('Le fichier .env existant est requis.')
+            raise RuntimeError('An existing .env file is required.')
         previous_env = env_path.read_bytes()
         previous_override = override.read_bytes() if override.exists() else None
         values = {'PRINTER_HOST': host, 'BTM_VIDEO_DIRECTORY_WSL': source}
         if password:
             values['ACCESS_CODE'] = password
         elif not ENV.get('ACCESS_CODE'):
-            raise RuntimeError('Saisissez le code d\'acces de l\'imprimante.')
+            raise RuntimeError('Enter the printer access code.')
         expected_code = password or ENV['ACCESS_CODE']
         managed = {'services': {name: {'volumes': [{'type': 'bind', 'source': '${BTM_VIDEO_DIRECTORY_WSL}',
                     'target': '/data', 'read_only': name == SERVICES[1]}]} for name in SERVICES}}
         backup_root = Path('.btm-backups')
         if backup_root.is_symlink():
-            raise RuntimeError('Repertoire de sauvegarde invalide.')
+            raise RuntimeError('Invalid backup directory.')
         backup_root.mkdir(mode=0o700, exist_ok=True)
         backup_root.chmod(0o700)
         backup = backup_root / (time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8])
@@ -215,20 +215,20 @@ def configure():
             atomic_write(backup / 'compose.override.yaml', previous_override)
         attempted = False
         def interrupted(*_):
-            raise RuntimeError('Application de la configuration interrompue.')
+            raise RuntimeError('Configuration update interrupted.')
         old_handler = signal.signal(signal.SIGTERM, interrupted)
         try:
             atomic_write(env_path, update_env(previous_env.decode('utf-8-sig'), values).encode())
             atomic_write(override, (MANAGED + json.dumps(managed, indent=2) + '\n').encode())
             after = compose_model()
             if bindings(after) != source:
-                raise RuntimeError('Le dossier effectif ne correspond pas au dossier demande.')
+                raise RuntimeError('The effective folder does not match the requested destination.')
             for name in SERVICES:
                 effective = after['services'][name].get('environment', {})
                 if effective.get('PRINTER_HOST') != host or effective.get('ACCESS_CODE') != expected_code:
-                    raise RuntimeError('Le Compose doit utiliser PRINTER_HOST et ACCESS_CODE depuis le .env, sans valeur imposee ailleurs.')
+                    raise RuntimeError('Compose must read PRINTER_HOST and ACCESS_CODE from .env without overrides elsewhere.')
             if after['services'][SERVICES[1]].get('environment', {}).get('DRY_RUN') != cleanup_env.get('DRY_RUN'):
-                raise RuntimeError('Le mode de nettoyage a change : application refusee.')
+                raise RuntimeError('The cleanup mode changed. Configuration update refused.')
             attempted = True
             compose('up', '-d', '--no-build', '--no-deps', '--pull', 'never', *SERVICES)
         except Exception:
@@ -241,11 +241,11 @@ def configure():
                 try:
                     compose('up', '-d', '--no-build', '--no-deps', '--pull', 'never', *SERVICES)
                 except Exception:
-                    raise RuntimeError('Configuration restauree. Verifiez les services Docker ; leur restauration automatique a echoue.') from None
-            raise RuntimeError('Application impossible. Configuration precedente restauree ; verifiez les prerequis et rechargez-la.') from None
+                    raise RuntimeError('Configuration restored. Check Docker services; automatic service recovery failed.') from None
+            raise RuntimeError('Update failed. Previous configuration restored. Check prerequisites and reload.') from None
         finally:
             signal.signal(signal.SIGTERM, old_handler)
-        return {'message': 'Configuration appliquee aux deux services. Les anciennes videos n\'ont pas ete deplacees.'}
+        return {'message': 'Configuration applied to both services. Existing videos were not moved.'}
 
 
 def status():
@@ -274,9 +274,9 @@ def curl_listing(path, mlsd=True, max_time=25):
     host = ENV.get('PRINTER_HOST', '')
     password = ENV.get('ACCESS_CODE', '')
     if not host or not password:
-        raise RuntimeError('PRINTER_HOST ou ACCESS_CODE absent du fichier .env dans WSL.')
+        raise RuntimeError('PRINTER_HOST or ACCESS_CODE is missing from the WSL .env file.')
     if not re.fullmatch(r'[A-Za-z0-9.-]+', host) or any(x in password for x in '\r\n\x00'):
-        raise RuntimeError('Configuration FTPS invalide.')
+        raise RuntimeError('Invalid FTPS configuration.')
     escaped = password.replace('\\', '\\\\').replace('"', '\\"')
     # --disable ignores user curlrc; --config - receives the password on stdin.
     args = ['curl', '--disable', '--silent', '--show-error', '--fail', '--insecure',
@@ -309,12 +309,12 @@ def parse_listing(text):
             if kind in ('cdir', 'pdir') or 'slink' in kind:
                 continue
             if kind not in ('file', 'dir') or (kind == 'file' and 'size' not in facts):
-                raise RuntimeError('Listing MLSD incomplet.')
+                raise RuntimeError('Incomplete MLSD listing.')
             yield match[2], kind == 'dir', int(facts.get('size', 0))
         else:
             fields = line.split(maxsplit=8)
             if len(fields) != 9 or fields[0][0] not in '-dl' or not fields[4].isdigit():
-                raise RuntimeError('Format de listing FTPS non reconnu.')
+                raise RuntimeError('Unrecognized FTPS listing format.')
             if fields[0][0] != 'l':
                 yield fields[8], fields[0][0] == 'd', int(fields[4])
 
@@ -345,9 +345,9 @@ def estimate():
         except Exception:
             complete = False
     if not directories:
-        raise RuntimeError('Aucun repertoire accessible. Estimation inconnue.')
+        raise RuntimeError('No accessible directories. Estimate is unknown.')
     return {'bytes': total, 'files': files, 'directories': directories, 'complete': complete,
-            'error': None if complete else 'Parcours partiel : limites atteintes ou repertoires inaccessibles.'}
+            'error': None if complete else 'Partial scan: a limit was reached or some directories were inaccessible.'}
 
 
 def logs():
@@ -404,9 +404,9 @@ def main():
         emit(estimate())
     elif action in actions:
         # Existing containers only; never up/build/down/config/env editing.
-        emit({'message': compose(*actions[action]).strip() or 'Commande terminee.'})
+        emit({'message': compose(*actions[action]).strip() or 'Command completed.'})
     else:
-        raise RuntimeError('Operation non autorisee.')
+        raise RuntimeError('Operation not allowed.')
     return 0
 
 

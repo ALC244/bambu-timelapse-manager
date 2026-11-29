@@ -18,6 +18,8 @@ settings.json
 *.p12
 *.pem
 *.key
+*.lnk
+capture-error.txt
 .btm-backups/
 compose.override.yaml
 compose.override.yml

@@ -42,8 +42,8 @@ public partial class MainWindow : Window
         using var source = new System.Drawing.Icon(stream);
         tray = new Forms.NotifyIcon { Icon = (System.Drawing.Icon)source.Clone(), Text = "Bambu Timelapse Manager", Visible = false };
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Ouvrir", null, (_, _) => Dispatcher.Invoke(Restore));
-        menu.Items.Add("Quitter", null, (_, _) => Dispatcher.Invoke(Close));
+        menu.Items.Add("Open", null, (_, _) => Dispatcher.Invoke(Restore));
+        menu.Items.Add("Quit", null, (_, _) => Dispatcher.Invoke(Close));
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (_, _) => Dispatcher.Invoke(Restore);
     }
@@ -74,7 +74,7 @@ public partial class MainWindow : Window
     }
     private async void ExportLogs(string text)
     {
-        var dialog = new SaveFileDialog { Title = "Exporter les logs affichés", Filter = "Fichier texte (*.txt)|*.txt", DefaultExt = ".txt",
+        var dialog = new SaveFileDialog { Title = "Export visible logs", Filter = "Text file (*.txt)|*.txt", DefaultExt = ".txt",
             FileName = "bambu-logs-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt" };
         if (dialog.ShowDialog(this) != true) return;
         try { await File.WriteAllTextAsync(dialog.FileName, text, new UTF8Encoding(false)); }

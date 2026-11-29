@@ -29,13 +29,13 @@ public static class DockerOutputParser
 
     private static void Add(JsonElement item, List<ContainerStatus> result)
     {
-        if (item.ValueKind != JsonValueKind.Object) throw new FormatException("État Docker JSON invalide.");
+        if (item.ValueKind != JsonValueKind.Object) throw new FormatException("Invalid Docker state JSON.");
         var service = Get(item, "Service");
         var name = Get(item, "Name");
         if (name.Length == 0) name = Get(item, "Names");
         if (service.Length == 0)
             service = ServiceNames.All.FirstOrDefault(s => name.Contains(s, StringComparison.OrdinalIgnoreCase)) ?? name;
-        if (service.Length == 0) throw new FormatException("Service absent de la réponse Docker.");
+        if (service.Length == 0) throw new FormatException("The Docker response does not identify a service.");
         result.Add(new(service, name, Get(item, "State"), Get(item, "Health"),
             Get(item, "Status"), Get(item, "RunningFor")));
     }

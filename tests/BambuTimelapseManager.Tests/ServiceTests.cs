@@ -121,7 +121,7 @@ public sealed class SettingsAndProcessTests
         {
             var service = new SettingsService(path);
             Assert.Null((await service.LoadAsync()).Warning);
-            var settings = new AppSettings { ComposeDirectory = "/srv/bambu-timelapse-sync", RefreshSeconds = 15, Theme = "Clair", VideoDirectory = @"C:\Folder with spaces" };
+            var settings = new AppSettings { ComposeDirectory = "/srv/bambu-timelapse-sync", RefreshSeconds = 15, Theme = "Light", VideoDirectory = @"C:\Folder with spaces" };
             await service.SaveAsync(settings);
             Assert.Equal(settings, (await service.LoadAsync()).Settings);
             Assert.DoesNotContain("ACCESS_CODE", await File.ReadAllTextAsync(path));

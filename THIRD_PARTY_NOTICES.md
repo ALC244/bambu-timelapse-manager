@@ -1,8 +1,8 @@
-# Composants et projets tiers
+# Third-party notices
 
-- .NET et WPF : Microsoft et contributeurs, licences et notices distribuées avec le runtime .NET. Le programme est publié avec son runtime Windows x64.
-- xUnit et Microsoft.NET.Test.Sdk : dépendances de développement et de test ; voir leurs paquets NuGet pour les licences respectives.
-- `pmaxhogan/bambu-timelapse-sync` : service Docker indépendant utilisé par l’infrastructure, sous licence MIT : https://github.com/pmaxhogan/bambu-timelapse-sync . Son code n’est pas incorporé à l’exécutable de cette application.
-- Python, curl, Docker et WSL : outils externes installés et administrés séparément par l’utilisateur. Leurs conditions de distribution et d’utilisation s’appliquent.
+- **.NET and WPF:** Microsoft and contributors. Runtime license and notices apply; the Windows runtime is bundled in the self-contained executable.
+- **xUnit and Microsoft.NET.Test.Sdk:** development/test dependencies; see the respective NuGet packages for license terms.
+- **[pmaxhogan/bambu-timelapse-sync](https://github.com/pmaxhogan/bambu-timelapse-sync):** independent Docker service, licensed under MIT. Its source is not incorporated into this executable.
+- **Python, curl, Docker and WSL:** external tools installed and administered separately by the user; their respective terms apply.
 
-Projet indépendant, sans affiliation à Bambu Lab.
+This project is independent and is not affiliated with Bambu Lab.

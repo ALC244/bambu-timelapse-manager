@@ -17,13 +17,13 @@ public sealed class DockerService(WslService wsl) : IDockerService
     public async Task<RuntimeSnapshot> GetSnapshotAsync(CancellationToken cancellationToken)
     {
         if (!await wsl.IsAvailableAsync(cancellationToken).ConfigureAwait(false))
-            return new(false, false, [], null, "", null, "WSL indisponible : vérifiez la distribution et le répertoire Compose dans les paramètres.");
+            return new(false, false, [], null, "", null, "WSL is unavailable. Check the distribution and Compose directory in Settings.");
         try
         {
             using var document = await wsl.QueryAsync("status", cancellationToken).ConfigureAwait(false);
             var root = document.RootElement;
             if (!root.GetProperty("dockerAvailable").GetBoolean())
-                return new(true, false, [], null, "", null, "Docker est arrêté ou inaccessible dans WSL.");
+                return new(true, false, [], null, "", null, "Docker is stopped or unavailable in WSL.");
             var containers = DockerOutputParser.Parse(root.GetProperty("composeJson").GetString() ?? "").ToList();
             bool? dryRun = null;
             foreach (var meta in root.GetProperty("metadata").EnumerateArray())
@@ -44,7 +44,7 @@ public sealed class DockerService(WslService wsl) : IDockerService
     public async Task ExecuteAsync(DockerAction action, CancellationToken cancellationToken)
     {
         if (!await actionGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
-            throw new InvalidOperationException("Une action Docker est déjà en cours.");
+            throw new InvalidOperationException("A Docker action is already in progress.");
         try
         {
             var operation = action switch

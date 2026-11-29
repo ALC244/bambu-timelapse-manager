@@ -37,7 +37,7 @@ public sealed class StorageService(WslService wsl, AppSettings settings) : IStor
         try
         {
             if (!Directory.Exists(settings.VideoDirectory))
-                return new LocalStorageSnapshot(null, null, free, "Dossier de sauvegarde introuvable.");
+                return new LocalStorageSnapshot(null, null, free, "Backup folder not found.");
             var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false,
                 AttributesToSkip = FileAttributes.ReparsePoint, ReturnSpecialDirectories = false };
             long bytes = 0;
@@ -52,7 +52,7 @@ public sealed class StorageService(WslService wsl, AppSettings settings) : IStor
             return new LocalStorageSnapshot(bytes, count, free, null);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
-        { return new LocalStorageSnapshot(null, null, free, "Impossible de parcourir entièrement le dossier de sauvegarde."); }
+        { return new LocalStorageSnapshot(null, null, free, "The backup folder could not be fully scanned."); }
     }, cancellationToken);
 
     public async Task<UsbEstimate> EstimateUsbAsync(CancellationToken cancellationToken)

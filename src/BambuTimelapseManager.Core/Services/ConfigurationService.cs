@@ -13,12 +13,12 @@ public sealed class ConfigurationChange(AppSettings settings, string printerHost
     public string PrinterHost { get; } = printerHost;
     public string AccessCode { get; } = accessCode;
     public string Revision { get; } = revision;
-    public override string ToString() => "Modification de configuration (code d’accès masqué)";
+    public override string ToString() => "Configuration change (access code redacted)";
     public string? Validate()
     {
-        if (!Regex.IsMatch(PrinterHost, @"^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$")) return "Indiquez une IP ou un nom d’hôte valide.";
-        if (AccessCode.Length > 0 && !Regex.IsMatch(AccessCode, @"^[A-Za-z0-9]{8,64}$")) return "Le nouveau code doit contenir 8 à 64 caractères alphanumériques.";
-        if (string.IsNullOrEmpty(Revision)) return "Chargez d’abord la configuration Docker existante.";
+        if (!Regex.IsMatch(PrinterHost, @"^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$")) return "Enter a valid IP address or hostname.";
+        if (AccessCode.Length > 0 && !Regex.IsMatch(AccessCode, @"^[A-Za-z0-9]{8,64}$")) return "The new code must contain 8 to 64 alphanumeric characters.";
+        if (string.IsNullOrEmpty(Revision)) return "Load the existing Docker configuration first.";
         return Settings.Validate();
     }
 }

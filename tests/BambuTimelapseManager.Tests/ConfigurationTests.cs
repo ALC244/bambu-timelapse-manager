@@ -7,6 +7,23 @@ namespace BambuTimelapseManager.Tests;
 public sealed class ConfigurationTests
 {
     private static readonly AppSettings Settings = new() { ComposeDirectory = "/srv/bambu", VideoDirectory = @"C:\Video Test" };
+    [Theory]
+    [InlineData("Sombre", "Dark")]
+    [InlineData("Clair", "Light")]
+    public async Task MigratesLegacyThemeWithoutLosingConnectionSettings(string legacyTheme, string expectedTheme)
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        var original = Settings with { Theme = legacyTheme, WslUser = "demo-user", RefreshSeconds = 15 };
+        try
+        {
+            await File.WriteAllTextAsync(path, System.Text.Json.JsonSerializer.Serialize(original));
+            var result = await new SettingsService(path).LoadAsync();
+            Assert.Null(result.Warning);
+            Assert.Equal(original with { Theme = expectedTheme }, result.Settings);
+            Assert.Contains(legacyTheme, await File.ReadAllTextAsync(path));
+        }
+        finally { File.Delete(path); }
+    }
     [Fact]
     public void DefaultsDoNotContainAPersonalUserOrPath()
     {

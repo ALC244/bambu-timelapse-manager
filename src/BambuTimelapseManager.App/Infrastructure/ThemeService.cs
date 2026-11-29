@@ -12,7 +12,7 @@ public static class ThemeService
 
     public static void Apply(string theme)
     {
-        var light = theme == "Clair";
+        var light = theme == "Light";
         var colors = light
             ? new Dictionary<string, string> { ["BackgroundBrush"] = "#F0F3F1", ["CardBrush"] = "#FFFFFF", ["InsetBrush"] = "#F5F7F6",
                 ["BorderBrush"] = "#DCE3DF", ["TextBrush"] = "#17271F", ["MutedBrush"] = "#596F62", ["HoverBrush"] = "#E6EDE8",
@@ -31,7 +31,7 @@ public static class ThemeService
     {
         var handle = new WindowInteropHelper(window).Handle;
         if (handle == IntPtr.Zero) return;
-        var dark = theme == "Sombre" ? 1 : 0;
+        var dark = theme == "Dark" ? 1 : 0;
         _ = DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int));
     }
 }

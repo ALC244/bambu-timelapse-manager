@@ -19,5 +19,6 @@
   <ItemGroup>
     <ProjectReference Include="..\BambuTimelapseManager.Core\BambuTimelapseManager.Core.csproj" />
     <Resource Include="Assets\app.ico" />
+    <Resource Include="..\..\docs\assets\logo.png" Link="Assets\logo.png" />
   </ItemGroup>
 </Project>

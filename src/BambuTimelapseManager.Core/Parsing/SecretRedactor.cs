@@ -11,5 +11,5 @@ public static partial class SecretRedactor
     [GeneratedRegex("(?i)(--user\\s+)(?:\\\"[^\\\"]*\\\"|'[^']*'|\\S+)")]
     private static partial Regex CurlUser();
     public static string Redact(string text) => CurlUser().Replace(
-        UrlCredentials().Replace(Assignment().Replace(text, "$1[masqué]"), "$1[masqué]@"), "$1[masqué]");
+        UrlCredentials().Replace(Assignment().Replace(text, "$1[redacted]"), "$1[redacted]@"), "$1[redacted]");
 }

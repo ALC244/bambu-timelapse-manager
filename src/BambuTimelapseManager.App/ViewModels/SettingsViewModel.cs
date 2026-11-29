@@ -13,12 +13,12 @@ public sealed class SettingsViewModel : ObservableObject
     public string VideoDirectory { get; set; }
     public string RefreshSeconds { get; set; }
     public string Theme { get; set; }
-    public string[] Themes { get; } = ["Sombre", "Clair"];
+    public string[] Themes { get; } = ["Dark", "Light"];
     public bool StartWithWindows { get; set; }
     public bool MinimizeToTray { get; set; }
     public string PrinterHost { get; set; } = "";
     public string NewAccessCode { private get; set; } = "";
-    private string configurationInfo = "Charger la configuration pour lire l’IP et le dossier réels. Le code existant reste masqué.";
+    private string configurationInfo = "Load the configuration to read the current IP and folder. The existing code stays hidden.";
     public string ConfigurationInfo { get => configurationInfo; private set => Set(ref configurationInfo, value); }
     private PrinterConfiguration? configuration;
     private AppSettings? loadedConnection;
@@ -49,14 +49,14 @@ public sealed class SettingsViewModel : ObservableObject
                 PrinterHost = configuration.PrinterHost;
                 VideoDirectory = configuration.VideoDirectory;
                 Raise(nameof(PrinterHost)); Raise(nameof(VideoDirectory));
-                ConfigurationInfo = configuration.HasAccessCode ? "Configuration chargée. Code d’accès présent dans WSL ; laisser le champ vide pour le conserver." : "Configuration chargée. Saisissez le code d’accès de l’imprimante.";
+                ConfigurationInfo = configuration.HasAccessCode ? "Configuration loaded. An access code is stored in WSL; leave the field blank to keep it." : "Configuration loaded. Enter the printer access code.";
             }
             finally { IsSaving = false; }
         }, exception => Error = exception.Message, () => !IsSaving);
         SaveCommand = new AsyncCommand(async () =>
         {
             Error = "";
-            if (!int.TryParse(RefreshSeconds, out var seconds)) { Error = "La fréquence doit être un nombre entier."; return; }
+            if (!int.TryParse(RefreshSeconds, out var seconds)) { Error = "The refresh interval must be a whole number."; return; }
             var updated = BuildSettings() with { RefreshSeconds = seconds };
             if (updated.Validate() is { } validation) { Error = validation; return; }
             ConfigurationChange? change = null;
@@ -64,7 +64,7 @@ public sealed class SettingsViewModel : ObservableObject
             {
                 if (loadedConnection is null || loadedConnection.WslDistribution != updated.WslDistribution ||
                     loadedConnection.WslUser != updated.WslUser || loadedConnection.ComposeDirectory != updated.ComposeDirectory)
-                { Error = "Rechargez la configuration après avoir changé la connexion WSL."; return; }
+                { Error = "Reload the configuration after changing the WSL connection."; return; }
                 if (updated.VideoDirectory != configuration.VideoDirectory || PrinterHost.Trim() != configuration.PrinterHost || NewAccessCode.Length > 0)
                 {
                     change = new(updated, PrinterHost.Trim(), NewAccessCode, configuration.Revision);
@@ -72,7 +72,7 @@ public sealed class SettingsViewModel : ObservableObject
                 }
             }
             else if (updated.VideoDirectory != settings.VideoDirectory || PrinterHost.Length > 0 || NewAccessCode.Length > 0)
-            { Error = "Chargez d’abord la configuration Docker pour appliquer ces paramètres aux services."; return; }
+            { Error = "Load the Docker configuration before applying these settings to the services."; return; }
             IsSaving = true;
             try { await save(updated, change); NewAccessCode = ""; Saved?.Invoke(); }
             finally { IsSaving = false; }

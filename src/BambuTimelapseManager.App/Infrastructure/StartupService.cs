@@ -11,7 +11,7 @@ public static class StartupService
         using var key = Registry.CurrentUser.CreateSubKey(KeyPath, writable: true);
         if (enabled)
         {
-            var executable = Environment.ProcessPath ?? throw new InvalidOperationException("Exécutable introuvable.");
+            var executable = Environment.ProcessPath ?? throw new InvalidOperationException("Executable not found.");
             key.SetValue(ValueName, $"\"{executable}\" --minimized", RegistryValueKind.String);
         }
         else key.DeleteValue(ValueName, throwOnMissingValue: false);

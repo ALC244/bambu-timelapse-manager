@@ -1,4 +1,7 @@
 using System.Text.Json;
+using System.Globalization;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows;
 using BambuTimelapseManager.App.Infrastructure;
 using BambuTimelapseManager.App.ViewModels;
@@ -13,18 +16,27 @@ public partial class App : System.Windows.Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("en-GB");
+        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("en-GB");
+        var screenshotDirectory = ArgumentValue(e.Args, "--screenshots");
+        using var capture = screenshotDirectory is not null ? new DocumentationCapture() : null;
         DispatcherUnhandledException += (_, args) =>
         {
             if (MainWindow?.DataContext is MainViewModel model) model.ReportError(args.Exception);
-            else MessageBox.Show("L’application n’a pas pu démarrer. " + args.Exception.GetType().Name, "Bambu Timelapse Manager");
+            else MessageBox.Show("The application could not start. " + args.Exception.GetType().Name, "Bambu Timelapse Manager");
             args.Handled = true;
         };
         try
         {
             var settingsPath = ArgumentValue(e.Args, "--settings");
             var settingsService = new SettingsService(settingsPath);
-            var loaded = await settingsService.LoadAsync();
             var demo = e.Args.Contains("--demo", StringComparer.OrdinalIgnoreCase);
+            if (screenshotDirectory is not null && !demo) throw new ArgumentException("Use --demo with --screenshots. Real settings cannot be captured.");
+            var loaded = screenshotDirectory is not null
+                ? new SettingsLoadResult(new AppSettings { ComposeDirectory = "/home/demo/docker/bambu-timelapse-sync", VideoDirectory = @"C:\Timelapses", Theme = "Dark" }, null)
+                : await settingsService.LoadAsync();
+            if (screenshotDirectory is not null) RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+            if (demo && !File.Exists(settingsService.FilePath)) loaded = loaded with { Settings = loaded.Settings with { VideoDirectory = @"C:\Timelapses" } };
             if (demo && string.IsNullOrEmpty(loaded.Settings.ComposeDirectory))
                 loaded = loaded with { Settings = loaded.Settings with { ComposeDirectory = "/home/demo/docker/bambu-timelapse-sync" } };
             if (!demo && string.IsNullOrEmpty(loaded.Settings.ComposeDirectory))
@@ -50,17 +62,28 @@ public partial class App : System.Windows.Application
             }
             ThemeService.Apply(loaded.Settings.Theme);
             var model = new MainViewModel(loaded.Settings, demo, settingsService, Dispatcher,
-                message => MessageBox.Show(MainWindow, message, "Confirmer l’action", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes);
+                message => new ConfirmationWindow(message) { Owner = MainWindow }.ShowDialog() == true);
             var window = new MainWindow(model);
             MainWindow = window;
             window.Show();
             if (loaded.Warning is { } warning) model.AddNotice(warning);
             model.Start();
+            if (screenshotDirectory is not null)
+            {
+                await capture!.SaveAsync(window, model, screenshotDirectory);
+                await model.StopAsync();
+                Shutdown(); return;
+            }
             if (e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase)) window.WindowState = WindowState.Minimized;
         }
         catch (Exception error)
         {
-            MessageBox.Show("Impossible de démarrer l’application.\n\n" + error.Message, "Bambu Timelapse Manager", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (screenshotDirectory is not null)
+            {
+                Directory.CreateDirectory(screenshotDirectory);
+                await File.WriteAllTextAsync(Path.Combine(screenshotDirectory, "capture-error.txt"), error.ToString());
+            }
+            else MessageBox.Show("The application could not start.\n\n" + error.Message, "Bambu Timelapse Manager", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }

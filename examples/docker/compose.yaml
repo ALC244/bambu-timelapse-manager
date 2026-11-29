@@ -1,4 +1,4 @@
-# Exemple pour une nouvelle installation. Ne remplace pas un projet existant.
+# Example for a new installation. Does not replace an existing project.
 services:
   bambu-timelapse-sync:
     image: ghcr.io/pmaxhogan/bambu-timelapse-sync:latest

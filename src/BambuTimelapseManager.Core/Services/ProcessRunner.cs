@@ -7,7 +7,7 @@ namespace BambuTimelapseManager.Core.Services;
 public sealed record ProcessRequest(string FileName, IReadOnlyList<string> Arguments)
 {
     public string? Input { get; init; }
-    public override string ToString() => $"{FileName} ({Arguments.Count} arguments ; entrée masquée)";
+    public override string ToString() => $"{FileName} ({Arguments.Count} arguments ; redacted input)";
 }
 public sealed record ProcessResult(int ExitCode, string Output, string Error);
 

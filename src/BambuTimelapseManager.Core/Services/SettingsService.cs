@@ -20,11 +20,14 @@ public sealed class SettingsService
         {
             var json = await File.ReadAllTextAsync(FilePath, cancellationToken).ConfigureAwait(false);
             var settings = JsonSerializer.Deserialize<AppSettings>(json, Options);
+            // Preserve v0.1/v0.2 preferences when migrating the UI to English.
+            if (settings is not null) settings = settings with { Theme = settings.Theme switch
+                { "Sombre" => "Dark", "Clair" => "Light", _ => settings.Theme } };
             if (settings is null || settings.Validate() is not null) throw new JsonException();
             return new(settings, null);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
-        { return new(new(), "Paramètres illisibles ou invalides : valeurs par défaut chargées. Le fichier existant est conservé."); }
+        { return new(new(), "Settings are unreadable or invalid. Defaults were loaded; the existing file was kept."); }
     }
 
     public async Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)

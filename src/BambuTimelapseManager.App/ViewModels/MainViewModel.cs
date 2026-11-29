@@ -30,15 +30,15 @@ public sealed class MainViewModel : ObservableObject
     private LocalStorageSnapshot? local;
     private DateTimeOffset? lastSync;
     private DateTimeOffset? lastCheck;
-    private string serviceFilter = "Tous les services";
+    private string serviceFilter = "All services";
     private string searchText = "";
     private bool isBusy;
     private bool logsConnected;
     private bool autoScroll = true;
-    private string statusMessage = "Connexion aux services…";
+    private string statusMessage = "Connecting to services…";
     private string lastError = "";
-    private string usbEstimateText = "Occupation totale de la clé : non estimée";
-    private string usbEstimateDetail = "Le volume des timelapses ne représente pas l’occupation totale de la clé.";
+    private string usbEstimateText = "Total storage usage: not estimated";
+    private string usbEstimateDetail = "Timelapse size is only part of total printer storage usage.";
 
     public AppSettings Settings { get; private set; }
     public bool IsDemo { get; }
@@ -46,7 +46,7 @@ public sealed class MainViewModel : ObservableObject
     public ServiceViewModel CleanupService { get; } = new(ServiceNames.Cleanup);
     public BoundedLogBuffer Logs { get; } = new();
     public ICollectionView LogsView { get; }
-    public string[] ServiceFilters { get; } = ["Tous les services", "Synchronisation", "Nettoyage", "Application"];
+    public string[] ServiceFilters { get; } = ["All services", "Sync", "Cleanup", "Application"];
     public event Action? SettingsRequested;
     public event Action<string>? ExportRequested;
     public event Action<string>? CopyRequested;
@@ -90,7 +90,7 @@ public sealed class MainViewModel : ObservableObject
     public bool IsBusy { get => isBusy; private set { if (Set(ref isBusy, value)) CommandManager.InvalidateRequerySuggested(); } }
     public bool AutoScroll { get => autoScroll; set => Set(ref autoScroll, value); }
     public bool LogsConnected { get => logsConnected; private set { if (Set(ref logsConnected, value)) Raise(nameof(LogConnectionText)); } }
-    public string LogConnectionText => LogsConnected ? "En direct" : "Reconnexion…";
+    public string LogConnectionText => LogsConnected ? "Live" : "Reconnecting…";
     public string StatusMessage { get => statusMessage; private set => Set(ref statusMessage, value); }
     public string LastError { get => lastError; private set { if (Set(ref lastError, value)) Raise(nameof(HasError)); } }
     public bool HasError => LastError.Length > 0;
@@ -98,39 +98,39 @@ public sealed class MainViewModel : ObservableObject
     public string UsbEstimateDetail { get => usbEstimateDetail; private set => Set(ref usbEstimateDetail, value); }
     public string ServiceFilter { get => serviceFilter; set { if (Set(ref serviceFilter, value)) RefreshFilter(); } }
     public string SearchText { get => searchText; set { if (Set(ref searchText, value)) RefreshFilter(); } }
-    public string PrinterText => "X2D · " + (string.IsNullOrEmpty(snapshot?.PrinterHost) ? "adresse inconnue" : snapshot.PrinterHost);
-    public string WslText => snapshot?.WslAvailable == true ? "WSL · " + Settings.WslDistribution : "WSL · indisponible";
-    public string DockerText => snapshot?.DockerAvailable == true ? "Docker · connecté" : "Docker · indisponible";
+    public string PrinterText => "X2D · " + (string.IsNullOrEmpty(snapshot?.PrinterHost) ? "unknown address" : snapshot.PrinterHost);
+    public string WslText => snapshot?.WslAvailable == true ? "WSL · " + Settings.WslDistribution : "WSL · unavailable";
+    public string DockerText => snapshot?.DockerAvailable == true ? "Docker · connected" : "Docker · unavailable";
     public bool WslAvailable => snapshot?.WslAvailable == true;
     public bool DockerAvailable => snapshot?.DockerAvailable == true;
     public string ComposePath => Settings.ComposeDirectory;
     public string VideoPath => Settings.VideoDirectory;
-    public string ModeText => snapshot?.DryRun switch { true => "Simulation", false => "Nettoyage actif", _ => "Mode inconnu" };
+    public string ModeText => snapshot?.DryRun switch { true => "Dry run", false => "Cleanup active", _ => "Mode unknown" };
     public bool IsDryRun => snapshot?.DryRun == true;
     public string RemoteSize => Size(remote?.Bytes);
-    public string RemoteCount => remote?.Count is { } count ? $"{count:N0} vidéo{(count == 1 ? "" : "s")} sur l’imprimante" : "Nombre de vidéos inconnu";
+    public string RemoteCount => remote?.Count is { } count ? $"{count:N0} video{(count == 1 ? "" : "s")} on printer" : "Video count unknown";
     public bool RemoteUnknown => remote?.Bytes is null;
     public double QuotaPercent => remote?.Bytes is { } bytes ? Math.Clamp(bytes * 100d / AppSettings.QuotaBytes, 0, 100) : 0;
-    public string QuotaText => remote?.Bytes is { } bytes ? $"{bytes * 100d / AppSettings.QuotaBytes:0.#} % du quota" : "Quota : mesure inconnue";
-    public string RemoteReadText => remote is null ? "Lecture FTPS en cours…" : remote.Error is not null
-        ? "FTPS indisponible · survoler pour le détail" : $"Lecture FTPS à {remote.CheckedAt.LocalDateTime:HH:mm:ss} · toutes les 60 s";
-    public string RemoteError => remote?.Error ?? "Lecture seule du répertoire /timelapse/. 1 Go = 1 000 000 000 octets.";
+    public string QuotaText => remote?.Bytes is { } bytes ? $"{bytes * 100d / AppSettings.QuotaBytes:0.#}% of quota" : "Quota usage unknown";
+    public string RemoteReadText => remote is null ? "Reading FTPS storage…" : remote.Error is not null
+        ? "FTPS unavailable · hover for details" : $"FTPS read at {remote.CheckedAt.LocalDateTime:HH:mm:ss} · every 60 s";
+    public string RemoteError => remote?.Error ?? "Read-only listing of /timelapse/. 1 GB = 1,000,000,000 bytes.";
     public string LocalSize => Size(local?.Bytes);
-    public string LocalCount => local?.Count is { } count ? $"{count:N0} vidéo{(count == 1 ? "" : "s")} sauvegardée{(count == 1 ? "" : "s")}" : "Nombre de sauvegardes inconnu";
-    public string DiskFree => "Disque de destination : " + (local?.FreeBytes is { } free ? $"{Size(free)} libres" : "espace libre inconnu");
+    public string LocalCount => local?.Count is { } count ? $"{count:N0} video{(count == 1 ? "" : "s")} backed up" : "Backup count unknown";
+    public string DiskFree => "Destination drive: " + (local?.FreeBytes is { } free ? $"{Size(free)} free" : "free space unknown");
     public string LocalError => local?.Error ?? Settings.VideoDirectory;
-    public string LastSyncText => "Dernière synchronisation : " + ObservedTime(lastSync);
-    public string LastCheckText => "Dernier contrôle : " + ObservedTime(lastCheck);
-    public string LogCountText => $"{LogsView.Cast<object>().Count()} affichées · {Logs.Count} / {Logs.Capacity} conservées";
-    public string RefreshText => $"États toutes les {Settings.RefreshSeconds} s";
+    public string LastSyncText => "Last sync: " + ObservedTime(lastSync);
+    public string LastCheckText => "Last check: " + ObservedTime(lastCheck);
+    public string LogCountText => $"{LogsView.Cast<object>().Count()} shown · {Logs.Count} / {Logs.Capacity} retained";
+    public string RefreshText => $"Status every {Settings.RefreshSeconds} s";
 
-    private static string Size(long? bytes) => bytes is { } value ? (value / 1e9).ToString("N2", CultureInfo.GetCultureInfo("fr-FR")) + " Go" : "Inconnu";
-    private static string ObservedTime(DateTimeOffset? time) => time is { } stamp ? stamp.LocalDateTime.ToString("dd/MM à HH:mm:ss") : "non observée dans les logs";
+    private static string Size(long? bytes) => bytes is { } value ? (value / 1e9).ToString("N2", CultureInfo.GetCultureInfo("en-GB")) + " GB" : "Unknown";
+    private static string ObservedTime(DateTimeOffset? time) => time is { } stamp ? stamp.LocalDateTime.ToString("dd MMM, HH:mm:ss", CultureInfo.GetCultureInfo("en-GB")) : "not observed in available logs";
 
     public void Start()
     {
         if (session is not null) return;
-        if (!IsDemo && Settings.Validate() is { } invalid) { StatusMessage = "Ouvrez les paramètres pour configurer la connexion. " + invalid; return; }
+        if (!IsDemo && Settings.Validate() is { } invalid) { StatusMessage = "Open Settings to configure the connection. " + invalid; return; }
         if (IsDemo)
         {
             docker = new DemoDockerService(); storage = new DemoStorageService(); logService = new DemoLogService();
@@ -202,7 +202,7 @@ public sealed class MainViewModel : ObservableObject
             SyncService.Update(snapshot.Containers.FirstOrDefault(x => x.Service == ServiceNames.Sync), snapshot.DockerAvailable);
             CleanupService.Update(snapshot.Containers.FirstOrDefault(x => x.Service == ServiceNames.Cleanup), snapshot.DockerAvailable);
             if (snapshot.Error is { } error) { LastError = error; if (!IsBusy) StatusMessage = error; }
-            else if (!IsBusy) StatusMessage = IsDemo ? "Démonstration · données simulées" : $"Dernière actualisation à {DateTime.Now:HH:mm:ss}";
+            else if (!IsBusy) StatusMessage = IsDemo ? "Demo · simulated data" : $"Last refreshed at {DateTime.Now:HH:mm:ss}";
             RaiseDashboard();
         }
         finally { refreshGate.Release(); }
@@ -234,23 +234,23 @@ public sealed class MainViewModel : ObservableObject
         // Unknown state is treated conservatively: a download could be in progress.
         var interruptsSync = action is DockerAction.Stop or DockerAction.Restart or DockerAction.SyncNow;
         if (interruptsSync && (snapshot is null || !snapshot.DockerAvailable || SyncService.Running) &&
-            !confirm("Cette action peut interrompre un téléchargement en cours.\n\nVoulez-vous continuer ?")) return;
+            !confirm("This action may interrupt a download in progress.\n\nContinue?")) return;
         if (action is DockerAction.Start or DockerAction.Restart or DockerAction.CheckStorage && snapshot?.DryRun != true &&
-            !confirm("Le mode de nettoyage est actif ou inconnu. Le service existant peut supprimer des vidéos selon sa configuration.\n\nVoulez-vous lancer cette action ?")) return;
+            !confirm("Cleanup is active or its mode is unknown. The existing service may delete videos according to its configuration.\n\nContinue?")) return;
         IsBusy = true;
         operation = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
         StatusMessage = action switch
         {
-            DockerAction.Start => "Démarrage des services…", DockerAction.Stop => "Arrêt des services…",
-            DockerAction.Restart => "Redémarrage des services…", DockerAction.SyncNow => "Relance du service de synchronisation…", _ => "Relance du contrôle de stockage…"
+            DockerAction.Start => "Starting services…", DockerAction.Stop => "Stopping services…",
+            DockerAction.Restart => "Restarting services…", DockerAction.SyncNow => "Restarting the sync service…", _ => "Restarting the storage check…"
         };
         try
         {
             await docker.ExecuteAsync(action, operation.Token);
-            AppendLog(new(DateTimeOffset.Now, "app", LogLevel.Success, "Commande Docker terminée : " + action));
-            StatusMessage = "Commande envoyée · vérification de l’état des services";
+            AppendLog(new(DateTimeOffset.Now, "app", LogLevel.Success, "Docker command completed: " + action));
+            StatusMessage = "Command sent · checking service status";
         }
-        catch (OperationCanceledException) { StatusMessage = "Demande annulée · vérification de l’état réel des services"; }
+        catch (OperationCanceledException) { StatusMessage = "Request canceled · checking actual service status"; }
         finally
         {
             operation.Dispose(); operation = null; IsBusy = false;
@@ -263,17 +263,17 @@ public sealed class MainViewModel : ObservableObject
         if (IsBusy || session is null) return;
         IsBusy = true;
         operation = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
-        StatusMessage = "Parcours des fichiers accessibles sur la clé…";
-        UsbEstimateText = "Estimation de l’occupation totale en cours…";
+        StatusMessage = "Scanning accessible files on printer storage…";
+        UsbEstimateText = "Estimating total storage usage…";
         try
         {
             var estimate = await storage.EstimateUsbAsync(operation.Token);
-            UsbEstimateText = estimate.Bytes is { } bytes ? $"Occupation totale estimée : {Size(bytes)}{(estimate.Complete ? "" : " (partielle)")}" : "Occupation totale : inconnue";
+            UsbEstimateText = estimate.Bytes is { } bytes ? $"Estimated total usage: {Size(bytes)}{(estimate.Complete ? "" : " (partial)")}" : "Total storage usage: unknown";
             UsbEstimateDetail = estimate.Bytes is not null ?
-                $"{estimate.Files} fichiers accessibles dans {estimate.Directories} dossiers. Capacité indicative : 57,3 Go. Ce parcours exclut les fichiers inaccessibles et l’espace système. " + estimate.Error : estimate.Error ?? "Mesure indisponible.";
-            StatusMessage = "Estimation terminée · voir le détail au survol";
+                $"{estimate.Files} accessible files in {estimate.Directories} folders. Excludes inaccessible files and filesystem overhead. " + estimate.Error : estimate.Error ?? "Measurement unavailable.";
+            StatusMessage = "Estimate complete · hover for details";
         }
-        catch (OperationCanceledException) { UsbEstimateText = "Occupation totale : estimation annulée"; StatusMessage = "Estimation annulée"; }
+        catch (OperationCanceledException) { UsbEstimateText = "Total storage usage: estimate canceled"; StatusMessage = "Estimate canceled"; }
         finally { operation.Dispose(); operation = null; IsBusy = false; }
     }
 
@@ -288,8 +288,8 @@ public sealed class MainViewModel : ObservableObject
         if (updated.Validate() is { } validation) throw new ArgumentException(validation);
         if (change is not null)
         {
-            if (!confirm("Appliquer l’IP, le code d’accès et le dossier aux deux services Docker ?\n\nLes services pourront être recréés et un téléchargement interrompu. Les anciennes vidéos garderont leur emplacement. Le nettoyage restera en simulation.\n\nUne sauvegarde privée de la configuration sera conservée dans WSL."))
-                throw new InvalidOperationException("Modification des services annulée.");
+            if (!confirm("Apply the printer address, access code and folder to both Docker services?\n\nServices may be recreated and a download interrupted. Existing videos will stay in their current folder. Cleanup will remain in dry-run mode.\n\nA private configuration backup will be kept in WSL."))
+                throw new InvalidOperationException("Service configuration change canceled.");
         }
         var startupChanged = updated.StartWithWindows != Settings.StartWithWindows;
         if (startupChanged) StartupService.Apply(updated.StartWithWindows);
@@ -318,8 +318,8 @@ public sealed class MainViewModel : ObservableObject
         ThemeService.Apply(updated.Theme);
         snapshot = null; remote = null; local = null; lastSync = null; lastCheck = null;
         Logs.Clear(); LastError = ""; LogsConnected = false;
-        UsbEstimateText = "Occupation totale de la clé : non estimée";
-        UsbEstimateDetail = "Le volume des timelapses ne représente pas l’occupation totale de la clé.";
+        UsbEstimateText = "Total storage usage: not estimated";
+        UsbEstimateDetail = "Timelapse size is only part of total printer storage usage.";
         RaiseDashboard(); RaiseStorage(); Raise(nameof(VideoPath)); Raise(nameof(ComposePath)); Raise(nameof(RefreshText));
         Raise(nameof(LastSyncText)); Raise(nameof(LastCheckText)); Raise(nameof(LogCountText));
         Start();
@@ -346,7 +346,7 @@ public sealed class MainViewModel : ObservableObject
     private bool FilterLog(object item)
     {
         if (item is not LogEntry entry) return false;
-        var service = ServiceFilter switch { "Synchronisation" => ServiceNames.Sync, "Nettoyage" => ServiceNames.Cleanup, "Application" => "app", _ => null };
+        var service = ServiceFilter switch { "Sync" => ServiceNames.Sync, "Cleanup" => ServiceNames.Cleanup, "Application" => "app", _ => null };
         return (service is null || entry.Service == service) && (SearchText.Length == 0 || entry.Formatted.Contains(SearchText, StringComparison.CurrentCultureIgnoreCase));
     }
     private void RefreshFilter() { LogsView.Refresh(); Raise(nameof(LogCountText)); }
@@ -355,7 +355,7 @@ public sealed class MainViewModel : ObservableObject
     {
         try
         {
-            if (!Directory.Exists(Settings.VideoDirectory)) throw new DirectoryNotFoundException("Le dossier des vidéos n’existe pas. Vérifiez les paramètres.");
+            if (!Directory.Exists(Settings.VideoDirectory)) throw new DirectoryNotFoundException("The video folder does not exist. Check Settings.");
             var info = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
             info.ArgumentList.Add(Settings.VideoDirectory);
             Process.Start(info)?.Dispose();

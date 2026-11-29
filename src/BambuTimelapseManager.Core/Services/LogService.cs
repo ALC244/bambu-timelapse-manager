@@ -29,7 +29,7 @@ public sealed class LogService(WslService wsl) : ILogService
             catch (Exception error)
             {
                 await onEntry(new(DateTimeOffset.Now, "app", LogLevel.Warning,
-                    "Logs indisponibles. Reconnexion automatique. " + SecretRedactor.Redact(error.Message))).ConfigureAwait(false);
+                    "Logs are unavailable. Reconnecting automatically. " + SecretRedactor.Redact(error.Message))).ConfigureAwait(false);
             }
             onConnection(false);
             await Task.Delay(TimeSpan.FromSeconds(delay), cancellationToken).ConfigureAwait(false);

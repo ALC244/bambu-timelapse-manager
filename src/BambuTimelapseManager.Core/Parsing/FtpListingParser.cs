@@ -25,15 +25,15 @@ public static partial class FtpListingParser
                     .Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x[1], StringComparer.OrdinalIgnoreCase);
                 facts.TryGetValue("type", out var type);
                 if (type is "cdir" or "pdir" || type?.Contains("slink", StringComparison.OrdinalIgnoreCase) == true) continue;
-                if (type is not ("file" or "dir")) throw new FormatException("Type MLSD non reconnu.");
+                if (type is not ("file" or "dir")) throw new FormatException("Unrecognized MLSD entry type.");
                 var size = 0L;
                 if (type == "file" && (!facts.TryGetValue("size", out var value) || !long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out size)))
-                    throw new FormatException("Taille MLSD absente ou invalide.");
+                    throw new FormatException("Missing or invalid MLSD file size.");
                 entries.Add(new(mlsd.Groups["name"].Value, size, type == "dir"));
                 continue;
             }
             var unix = UnixLine().Match(line);
-            if (!unix.Success) throw new FormatException("Format de listing FTPS non reconnu. Taille inconnue.");
+            if (!unix.Success) throw new FormatException("Unrecognized FTPS listing format. Size is unknown.");
             if (unix.Groups["kind"].Value == "l") continue;
             entries.Add(new(unix.Groups["name"].Value,
                 long.Parse(unix.Groups["size"].Value, CultureInfo.InvariantCulture), unix.Groups["kind"].Value == "d"));

@@ -11,7 +11,7 @@ public sealed class DemoDockerService : IDockerService
         cancellationToken.ThrowIfCancellationRequested();
         var containers = ServiceNames.All.Select(s => new ContainerStatus(s, s, running ? "running" : "exited",
             s == ServiceNames.Sync && running ? "healthy" : "", running ? "Up 3 hours" : "Exited", "", running ? started : null)).ToList();
-        return Task.FromResult(new RuntimeSnapshot(true, true, containers, true, "printer.local", "démo", null));
+        return Task.FromResult(new RuntimeSnapshot(true, true, containers, true, "printer.local", "demo", null));
     }
     public async Task ExecuteAsync(DockerAction action, CancellationToken cancellationToken)
     {
@@ -46,13 +46,13 @@ public sealed class DemoLogService : ILogService
             new(now.AddMinutes(-12).AddSeconds(-1), ServiceNames.Sync, LogLevel.Success, "Nothing to do. Next sync in 3600 seconds."),
             new(now.AddMinutes(-8), ServiceNames.Cleanup, LogLevel.Info, "Timelapses: 8.46 GB"),
             new(now.AddMinutes(-8).AddSeconds(1), ServiceNames.Cleanup, LogLevel.Success, "Below threshold: nothing to delete"),
-            new(now, "app", LogLevel.Info, "Démonstration : données simulées. Aucune commande WSL, Docker ou FTPS n’est exécutée.")
+            new(now, "app", LogLevel.Info, "Demo: simulated data. No WSL, Docker or FTPS commands are run.")
         ];
         foreach (var entry in seed) await onEntry(entry);
         while (!cancellationToken.IsCancellationRequested)
         {
             await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
-            await onEntry(new(DateTimeOffset.Now, "app", LogLevel.Info, "Démonstration · services disponibles, prochain cycle dans moins d’une heure."));
+            await onEntry(new(DateTimeOffset.Now, "app", LogLevel.Info, "Demo · services available; the next cycle is due within an hour."));
         }
     }
 }

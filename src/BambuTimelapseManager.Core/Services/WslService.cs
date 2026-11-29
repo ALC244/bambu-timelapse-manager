@@ -9,7 +9,7 @@ public sealed class WslService(IProcessRunner runner, AppSettings settings)
     private static readonly Lazy<string> Script = new(() =>
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("BambuTimelapseManager.Core.Scripts.bridge.py")
-            ?? throw new InvalidOperationException("Passerelle WSL absente de l’application.");
+            ?? throw new InvalidOperationException("The WSL bridge is missing from the application.");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     });
@@ -43,24 +43,24 @@ public sealed class WslService(IProcessRunner runner, AppSettings settings)
             result = await runner.RunAsync(BuildRequest("python3", "-u", "-c", Script.Value, operation) with { Input = input }, timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        { throw new TimeoutException("Le délai de réponse WSL est dépassé."); }
+        { throw new TimeoutException("WSL did not respond before the timeout."); }
         JsonDocument document;
         try { document = JsonDocument.Parse(result.Output); }
         catch (JsonException)
         {
-            throw new InvalidOperationException("WSL n’a pas répondu : vérifiez la distribution, l’utilisateur, le chemin Compose et python3.");
+            throw new InvalidOperationException("WSL did not respond. Check the distribution, user, Compose directory and python3.");
         }
         if (document.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String &&
             (result.ExitCode != 0 || operation != "estimate"))
         {
-            var message = error.GetString() ?? "Erreur WSL.";
+            var message = error.GetString() ?? "WSL error.";
             document.Dispose();
             throw new InvalidOperationException(message);
         }
         if (result.ExitCode != 0)
         {
             document.Dispose();
-            throw new InvalidOperationException("La commande WSL a échoué.");
+            throw new InvalidOperationException("The WSL command failed.");
         }
         return document;
     }
