@@ -4,6 +4,10 @@
 
 - Clarify where to download and how to launch the executable, the editable WSL distribution setting, and local read-only backup access versus printer deletion permissions.
 
+## 0.4.1 — 2026-11-29
+
+- Rename the manual download button from Sync now to Save on PC.
+
 ## 0.4.0 — 2026-11-29
 
 - Cleanup dry-run switch with configured/container mode display, explicit deletion confirmation, private backups, post-apply verification and recovery.

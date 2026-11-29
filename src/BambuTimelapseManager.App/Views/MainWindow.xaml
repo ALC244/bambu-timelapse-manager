@@ -93,8 +93,8 @@
 
         <Grid Grid.Row="3" Margin="0,0,0,14">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
-            <Button Command="{Binding SyncCommand}" Style="{StaticResource PrimaryButton}">
-                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,9,0" VerticalAlignment="Center"/><TextBlock Text="Sync now" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel>
+            <Button Command="{Binding SyncCommand}" Style="{StaticResource PrimaryButton}" ToolTip="Restart the sync service to download new timelapses from the printer to your PC">
+                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,9,0" VerticalAlignment="Center"/><TextBlock Text="Save on PC" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></StackPanel>
             </Button>
             <Button Grid.Column="2" Command="{Binding CheckCommand}" ToolTip="Restart only the cleanup service using its current configuration">
                 <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9F9;" FontFamily="Segoe Fluent Icons" Margin="0,0,9,0" VerticalAlignment="Center"/><TextBlock Text="Check storage"/></StackPanel>

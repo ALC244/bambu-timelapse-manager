@@ -16,7 +16,7 @@
 ## Features
 
 - **Service dashboard:** WSL, Docker, container status, healthchecks and uptime.
-- **Quick actions:** start, stop, restart, sync now, check storage and refresh.
+- **Quick actions:** start, stop, restart, Save on PC (download new timelapses), check storage and refresh.
 - **Live logs:** service filter, search, level colors, auto-scroll, copy and export; automatic reconnection and a 2,000-line limit.
 - **Current issues:** an orange banner clears recovered connection/storage errors while preserving historical messages in the logs.
 - **Storage overview:** remote timelapse count/size, local backups and free destination-drive space.
