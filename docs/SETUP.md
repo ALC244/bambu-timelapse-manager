@@ -13,13 +13,19 @@ The app does not install WSL or Docker. It uses two services in the same existin
 | Service | Purpose |
 | --- | --- |
 | `bambu-timelapse-sync` | Download timelapses; `KEEP_REMOTE=true` keeps the originals |
-| `bambu-storage-cleanup` | Audit printer storage; configure `DRY_RUN=true` and mount `/data` read-only |
+| `bambu-storage-cleanup` | Audit printer storage; configure `DRY_RUN=true` and mount the local backup folder at `/data` read-only |
+
+## Cleanup access and deletion
+
+- **Local backups on the PC:** both containers see this folder as `/data`. Sync writes downloaded videos there. Cleanup only reads the copies to check their size and checksum, so its `/data` mount is read-only (`:ro`). This protects the backups from modification or deletion by the cleanup container.
+- **Videos on the printer:** accessed separately over FTPS. An active cleanup implementation would need permission to delete files on the printer; the local `/data` mount does not control that permission.
+- **Bundled cleanup example:** simulation only. It reports which printer videos could be deleted after verification, but contains no deletion operation. Changing `DRY_RUN` does not enable deletion in this example. An existing external cleanup service may behave differently; check its implementation and dry-run setting.
 
 ## Connect an existing installation
 
-1. Launch the executable and open **Settings**.
-2. Enter your WSL distribution and absolute Linux Compose directory. The WSL user is optional.
-3. Click **Load Docker configuration**. Both services must have a bind mount to the same `/data` directory; cleanup must use a read-only mount.
+1. Double-click **`BambuTimelapseManager.exe`** and open **Settings**.
+2. Edit **WSL distribution** to match an installed distribution, such as `Debian` or `Ubuntu`. Run `wsl --list --quiet` in PowerShell to list installed names. Enter the absolute Linux Compose directory in that distribution. The WSL user is optional. Selecting a distribution does not install it or migrate containers.
+3. Click **Load Docker configuration**, including after changing the WSL connection. Both services must mount the same local backup folder at `/data`; cleanup's mount must be read-only.
 4. Review the printer IP/hostname and Windows destination. Leave the access-code field empty to preserve the existing code.
 5. Save. Changes to connection values require confirmation before services are reconfigured. Theme and refresh changes alone do not restart services.
 
@@ -45,12 +51,12 @@ docker compose ps
 
 - Point the desktop app at this Compose directory.
 - Review the third-party sync image and its options before starting it. Replace `latest` with a verified version or digest for reproducible installations.
-- The included cleanup example **only simulates cleanup**. It verifies local copies with SHA-256 and reports possible deletions; it never deletes files, even if its environment is changed. Your existing cleanup service may behave differently.
+- The included cleanup example is **simulation only**; see [cleanup access and deletion](#cleanup-access-and-deletion).
 
 ## What Settings changes
 
 - Private values live in the Compose project's `.env`: `PRINTER_HOST`, `ACCESS_CODE` and `BTM_VIDEO_DIRECTORY_WSL`.
-- The app creates its own marked `compose.override.yaml` to replace the two `/data` bind mounts. Cleanup stays read-only. The base Compose file and cleanup script are kept intact.
+- The app creates its own marked `compose.override.yaml` to replace the two `/data` bind mounts. Cleanup's access to the local backup folder stays read-only. The base Compose file and cleanup script are kept intact.
 - Applying changes requires a standard `compose.yaml`/`compose.yml`, `DRY_RUN=true`, `KEEP_REMOTE=true` and images already available locally.
 - A custom override or `COMPOSE_FILE` configuration is refused rather than overwritten. Manage those installations manually.
 - The app checks for external changes since loading, validates the effective configuration, then runs `up -d --no-build --no-deps --pull never` for the two services.

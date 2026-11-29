@@ -26,8 +26,8 @@
 
 ## Run on Windows
 
-1. Download `BambuTimelapseManager.exe` from [Releases](https://github.com/ALC244/bambu-timelapse-manager/releases), or [build it](#development).
-2. Keep the executable in a stable folder, then double-click it. The .NET runtime is included; there is no installer.
+1. Open [Releases](https://github.com/ALC244/bambu-timelapse-manager/releases), expand **Assets** for the desired version and download **`BambuTimelapseManager.exe`**. You can also [build the executable](#development).
+2. Keep **`BambuTimelapseManager.exe`** in a stable folder, then double-click **`BambuTimelapseManager.exe`** to launch the app. The .NET runtime is included; there is no installer.
 3. Have **WSL 2, Docker Compose v2, Python 3 and curl** available in your chosen WSL distribution. The two services must already exist. See [setup instructions](docs/SETUP.md) for an example installation.
 4. Open **Settings → Load Docker configuration**, then review the printer address and download folder.
 
@@ -41,7 +41,7 @@ For an executable stored elsewhere, use `-ExecutablePath 'C:\Apps\BambuTimelapse
 
 ## Configure your printer
 
-- Select the WSL distribution and Compose project directory. Leave the WSL user blank to use the distribution's default user.
+- **WSL distribution is editable:** enter the name of an installed distribution, such as `Debian` or `Ubuntu`, and its Compose project directory. This selects where commands run; it does not install a distribution or move containers. Leave the WSL user blank to use that distribution's default user.
 - Click **Load Docker configuration** to read the current printer address and folder. The existing access code is never displayed.
 - Change the IP/hostname or destination, or enter a new code. **Blank code = keep the current code.**
 - Click **Save** and confirm service changes. Services may restart; existing videos stay in their current folder. New downloads use the new destination.
@@ -52,7 +52,8 @@ More details: [configuration, prerequisites and recovery](docs/SETUP.md).
 
 ## Safety and limitations
 
-- Connection changes require confirmation, private backups and the existing settings **`DRY_RUN=true`**, **`KEEP_REMOTE=true`** and a read-only cleanup mount.
+- Connection changes require confirmation, private backups and the existing settings **`DRY_RUN=true`**, **`KEEP_REMOTE=true`** and a read-only mount of the **local backup folder** for cleanup.
+- Cleanup reads local backups to check them. Deletion on the printer would use separate FTPS permissions. The bundled cleanup example **only simulates deletions** and never deletes files. See [how cleanup access works](docs/SETUP.md#cleanup-access-and-deletion).
 - Existing credentials stay in WSL. New codes travel over process stdin and are not saved in Windows settings or command arguments. Private configuration and diagnostics are excluded from Git.
 - FTPS traffic is encrypted, but the printer certificate is **not currently verified**. Use a trusted local network. See [SECURITY.md](SECURITY.md).
 - Storage errors show **Unknown**, not zero. The optional total estimate covers accessible files, not actual USB free space. Sizes use decimal GB.
