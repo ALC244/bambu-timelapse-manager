@@ -4,6 +4,13 @@
 
 - Clarify where to download and how to launch the executable, the editable WSL distribution setting, and local read-only backup access versus printer deletion permissions.
 
+## 0.4.2 — 2026-11-29
+
+- Pause/cancel printer reads, estimates and log reconnection when Docker is unavailable or both services are stopped; resume with a fresh read when a service runs again.
+- Animate the quota bar only during actual reads; show static Unknown after failure and Paused while stopped, without accepting stale results.
+- Keep local storage and service-status refreshes available while printer monitoring is paused.
+- Add isolated cancellation/state tests and demo stop/refresh/restart/recovery checks.
+
 ## 0.4.1 — 2026-11-29
 
 - Rename the manual download button from Sync now to Save on PC.

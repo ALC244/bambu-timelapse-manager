@@ -74,6 +74,8 @@ docker compose ps
 - WSL secrets: the project's `.env`, stored as `0600` after an app-managed update.
 - WSL backups: `.btm-backups/`, directory `0700`, files `0600`. Backups may contain old access codes. Keep them private.
 - Closing the app leaves Docker services running. Minimizing can keep the app in the system tray; double-click its tray icon to restore it.
+- Stopping both services pauses and cancels the app's FTPS reads, disables storage estimates and pauses live-log reconnection. Docker/WSL status and local backup totals keep refreshing. Refresh does not scan the printer while paused. Starting either service resumes monitoring and requests a fresh read; old in-flight results are discarded.
+- A failed FTPS read shows Unknown with a static bar. The moving quota bar indicates a read in progress, not an unknown measurement. Stopped monitoring shows Paused and clears obsolete FTPS warnings.
 - Start with Windows is opt-in and uses the current user's Run registry key. Keep the executable at the same path after enabling it.
 
 ## Troubleshooting and recovery

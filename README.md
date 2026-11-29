@@ -20,6 +20,7 @@
 - **Live logs:** service filter, search, level colors, auto-scroll, copy and export; automatic reconnection and a 2,000-line limit.
 - **Current issues:** an orange banner clears recovered connection/storage errors while preserving historical messages in the logs.
 - **Storage overview:** remote timelapse count/size, local backups and free destination-drive space.
+- **Monitoring pause:** printer scans and live-log reconnection pause when Docker is unavailable or both services are stopped. Monitoring resumes automatically when a service runs again. The quota bar animates only during an actual printer read.
 - **Optional storage estimate:** scan accessible printer files; partial results are clearly labeled.
 - **Shared settings:** automatically load the printer address, effective WSL user, actual Docker destination and cleanup mode. Toggle dry run with explicit confirmation before real deletion.
 - **Desktop integration:** dark/light themes, system tray, optional start with Windows and a desktop shortcut script.

@@ -61,7 +61,7 @@
                         <TextBlock Text="{Binding RemoteSize}" FontSize="29" FontWeight="SemiBold"/>
                         <TextBlock Text="{Binding RemoteCount}" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="12,0,0,6"/>
                     </StackPanel>
-                    <ProgressBar Grid.Row="2" Height="7" Minimum="0" Maximum="100" Value="{Binding QuotaPercent, Mode=OneWay}" IsIndeterminate="{Binding RemoteUnknown, Mode=OneWay}"
+                    <ProgressBar Grid.Row="2" Height="7" Minimum="0" Maximum="100" Value="{Binding QuotaPercent, Mode=OneWay}" IsIndeterminate="{Binding IsReadingRemote, Mode=OneWay}"
                                  Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource HoverBrush}" BorderThickness="0" Margin="0,12,0,0" ToolTip="{Binding QuotaText}"/>
                     <DockPanel Grid.Row="3" Margin="0,8,0,0">
                         <TextBlock Text="Cleanup target: 10 GB" Style="{StaticResource Muted}"/>

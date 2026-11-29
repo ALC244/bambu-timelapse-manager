@@ -17,6 +17,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly Dispatcher dispatcher;
     private readonly SettingsService settingsService;
     private readonly Func<string, bool> confirm;
+    private readonly IStorageService? demoStorageOverride;
     private IDockerService docker = null!;
     private IStorageService storage = null!;
     private ILogService logService = null!;
@@ -25,6 +26,10 @@ public sealed class MainViewModel : ObservableObject
     private Task[] sessionTasks = [];
     private readonly SemaphoreSlim refreshGate = new(1, 1);
     private readonly SemaphoreSlim storageGate = new(1, 1);
+    private readonly SemaphoreSlim storageWake = new(0, 1);
+    private readonly PrinterMonitoringState printerMonitoring = new();
+    private bool isReadingRemote;
+    private bool stoppingServices;
     private RuntimeSnapshot? snapshot;
     private RemoteStorageSnapshot? remote;
     private LocalStorageSnapshot? local;
@@ -64,13 +69,16 @@ public sealed class MainViewModel : ObservableObject
     public ICommand CopyCommand { get; }
     public ICommand ExportCommand { get; }
 
-    public MainViewModel(AppSettings settings, bool demo, SettingsService settingsService, Dispatcher dispatcher, Func<string, bool> confirm)
+    public MainViewModel(AppSettings settings, bool demo, SettingsService settingsService, Dispatcher dispatcher, Func<string, bool> confirm,
+        IStorageService? demoStorage = null)
     {
         Settings = settings;
         IsDemo = demo;
         this.settingsService = settingsService;
         this.dispatcher = dispatcher;
         this.confirm = confirm;
+        if (!demo && demoStorage is not null) throw new ArgumentException("Storage overrides require demo mode.");
+        demoStorageOverride = demoStorage;
         LogsView = CollectionViewSource.GetDefaultView(Logs);
         LogsView.Filter = FilterLog;
         RefreshCommand = new AsyncCommand(RefreshAllAsync, ReportError, () => !IsBusy);
@@ -79,7 +87,7 @@ public sealed class MainViewModel : ObservableObject
         StartCommand = ActionCommand(DockerAction.Start);
         StopCommand = ActionCommand(DockerAction.Stop);
         RestartCommand = ActionCommand(DockerAction.Restart);
-        EstimateCommand = new AsyncCommand(EstimateAsync, ReportError, () => !IsBusy);
+        EstimateCommand = new AsyncCommand(EstimateAsync, ReportError, () => !IsBusy && printerMonitoring.Enabled);
         CancelCommand = new RelayCommand(() => operation?.Cancel(), () => IsBusy);
         SettingsCommand = new RelayCommand(() => SettingsRequested?.Invoke(), () => !IsBusy);
         OpenFolderCommand = new RelayCommand(OpenFolder);
@@ -91,7 +99,7 @@ public sealed class MainViewModel : ObservableObject
     public bool IsBusy { get => isBusy; private set { if (Set(ref isBusy, value)) CommandManager.InvalidateRequerySuggested(); } }
     public bool AutoScroll { get => autoScroll; set => Set(ref autoScroll, value); }
     public bool LogsConnected { get => logsConnected; private set { if (Set(ref logsConnected, value)) Raise(nameof(LogConnectionText)); } }
-    public string LogConnectionText => LogsConnected ? "Live" : "Reconnecting…";
+    public string LogConnectionText => !printerMonitoring.Enabled ? "Paused · waiting for services" : LogsConnected ? "Live" : "Reconnecting…";
     public string StatusMessage { get => statusMessage; private set => Set(ref statusMessage, value); }
     public string LastError { get => lastError; private set { if (Set(ref lastError, value)) Raise(nameof(HasError)); } }
     public bool HasError => LastError.Length > 0;
@@ -106,14 +114,22 @@ public sealed class MainViewModel : ObservableObject
     public bool DockerAvailable => snapshot?.DockerAvailable == true;
     public string ComposePath => Settings.ComposeDirectory;
     public string VideoPath => Settings.VideoDirectory;
-    public string ModeText => snapshot?.DryRun switch { true => "Dry run", false => "Cleanup active", _ => "Mode unknown" };
+    public string ModeText => snapshot?.DryRun switch
+    {
+        true => CleanupService.Running ? "Dry run" : "Stopped · dry run",
+        false => CleanupService.Running ? "Cleanup active" : "Stopped · real deletion configured",
+        _ => "Mode unknown"
+    };
     public bool IsDryRun => snapshot?.DryRun == true;
-    public string RemoteSize => Size(remote?.Bytes);
-    public string RemoteCount => remote?.Count is { } count ? $"{count:N0} video{(count == 1 ? "" : "s")} on printer" : "Video count unknown";
+    public bool PrinterScansPaused => !printerMonitoring.Enabled;
+    public bool IsReadingRemote => printerMonitoring.Enabled && isReadingRemote;
+    public string RemoteSize => PrinterScansPaused && snapshot is not null ? "Paused" : Size(remote?.Bytes);
+    public string RemoteCount => PrinterScansPaused ? "Waiting for running services" : remote?.Count is { } count ? $"{count:N0} video{(count == 1 ? "" : "s")} on printer" : "Video count unknown";
     public bool RemoteUnknown => remote?.Bytes is null;
     public double QuotaPercent => remote?.Bytes is { } bytes ? Math.Clamp(bytes * 100d / AppSettings.QuotaBytes, 0, 100) : 0;
     public string QuotaText => remote?.Bytes is { } bytes ? $"{bytes * 100d / AppSettings.QuotaBytes:0.#}% of quota" : "Quota usage unknown";
-    public string RemoteReadText => remote is null ? "Reading FTPS storage…" : remote.Error is not null
+    public string RemoteReadText => PrinterScansPaused ? snapshot is null ? "Waiting for service status…" : snapshot.DockerAvailable ? "Printer scans paused · services stopped" : "Printer scans paused · Docker unavailable"
+        : IsReadingRemote ? "Reading FTPS storage…" : remote is null ? "Waiting for the next printer scan…" : remote.Error is not null
         ? "FTPS unavailable · hover for details" : $"FTPS read at {remote.CheckedAt.LocalDateTime:HH:mm:ss} · every 60 s";
     public string RemoteError => remote?.Error ?? "Read-only listing of /timelapse/. 1 GB = 1,000,000,000 bytes.";
     public string LocalSize => Size(local?.Bytes);
@@ -134,7 +150,7 @@ public sealed class MainViewModel : ObservableObject
         if (!IsDemo && Settings.Validate() is { } invalid) { StatusMessage = "Open Settings to configure the connection. " + invalid; return; }
         if (IsDemo)
         {
-            docker = new DemoDockerService(); storage = new DemoStorageService(); logService = new DemoLogService();
+            docker = new DemoDockerService(); storage = demoStorageOverride ?? new DemoStorageService(); logService = new DemoLogService();
         }
         else
         {
@@ -151,6 +167,7 @@ public sealed class MainViewModel : ObservableObject
         operation?.Cancel();
         if (session is null) return;
         await session.CancelAsync();
+        printerMonitoring.Update(false);
         try { await Task.WhenAll(sessionTasks); }
         catch (OperationCanceledException) { }
         session.Dispose(); session = null;
@@ -173,10 +190,12 @@ public sealed class MainViewModel : ObservableObject
     {
         try
         {
+            var first = true;
             while (!token.IsCancellationRequested)
             {
+                await storageWake.WaitAsync(first ? TimeSpan.Zero : TimeSpan.FromSeconds(60), token);
+                first = false;
                 await RefreshStorageAsync(token);
-                await Task.Delay(TimeSpan.FromSeconds(60), token);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -186,8 +205,21 @@ public sealed class MainViewModel : ObservableObject
     {
         try
         {
-            await logService.FollowAsync(entry => dispatcher.InvokeAsync(() => AppendLog(entry)).Task,
-                connected => _ = dispatcher.InvokeAsync(() => LogsConnected = connected), token);
+            while (!token.IsCancellationRequested)
+            {
+                if (!printerMonitoring.Enabled) { await Task.Delay(250, token); continue; }
+                var generation = printerMonitoring.Generation;
+                using var follow = CancellationTokenSource.CreateLinkedTokenSource(token, printerMonitoring.Token);
+                try
+                {
+                    await logService.FollowAsync(entry => dispatcher.InvokeAsync(() =>
+                        { if (printerMonitoring.CanPublish(generation)) AppendLog(entry); }).Task,
+                        connected => _ = dispatcher.InvokeAsync(() =>
+                        { if (printerMonitoring.CanPublish(generation)) LogsConnected = connected; }), follow.Token);
+                }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+                if (printerMonitoring.Enabled) await Task.Delay(1000, token);
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) { ReportError(error); }
@@ -202,6 +234,7 @@ public sealed class MainViewModel : ObservableObject
             token.ThrowIfCancellationRequested();
             SyncService.Update(snapshot.Containers.FirstOrDefault(x => x.Service == ServiceNames.Sync), snapshot.DockerAvailable);
             CleanupService.Update(snapshot.Containers.FirstOrDefault(x => x.Service == ServiceNames.Cleanup), snapshot.DockerAvailable);
+            UpdatePrinterMonitoring();
             UpdateError("runtime", snapshot.Error);
             if (snapshot.Error is { } error) { if (!IsBusy) StatusMessage = error; }
             else if (!IsBusy) StatusMessage = IsDemo ? "Demo · simulated data" : $"Last refreshed at {DateTime.Now:HH:mm:ss}";
@@ -214,20 +247,60 @@ public sealed class MainViewModel : ObservableObject
         if (!await storageGate.WaitAsync(0, token)) return;
         try
         {
-            var remoteTask = storage.ReadRemoteAsync(token);
-            local = await storage.ReadLocalAsync(token);
-            RaiseStorage();
-            remote = await remoteTask;
-            UpdateError("ftps", remote.Error is { } error ? "FTPS: " + error : null);
+            var localTask = storage.ReadLocalAsync(token);
+            await Task.WhenAll(localTask, ReadPrinterAsync(token));
+            local = await localTask;
             UpdateError("disk", local.Error);
             RaiseStorage();
         }
         finally { storageGate.Release(); }
     }
+    private void UpdatePrinterMonitoring()
+    {
+        var enabled = !stoppingServices && PrinterMonitoringState.ShouldMonitor(snapshot);
+        if (printerMonitoring.Update(enabled))
+        {
+            isReadingRemote = false;
+            remote = null;
+            LogsConnected = false;
+            if (!enabled)
+            {
+                UpdateError("ftps", null);
+                UpdateError("estimate", null);
+            }
+            else if (storageWake.CurrentCount == 0) storageWake.Release();
+        }
+        Raise(nameof(PrinterScansPaused)); Raise(nameof(LogConnectionText));
+        RaiseStorage();
+        CommandManager.InvalidateRequerySuggested();
+    }
+    private async Task ReadPrinterAsync(CancellationToken token)
+    {
+        if (!printerMonitoring.Enabled) return;
+        var generation = printerMonitoring.Generation;
+        using var read = CancellationTokenSource.CreateLinkedTokenSource(token, printerMonitoring.Token);
+        isReadingRemote = true;
+        RaiseStorage();
+        try
+        {
+            var result = await storage.ReadRemoteAsync(read.Token);
+            token.ThrowIfCancellationRequested();
+            if (!printerMonitoring.CanPublish(generation)) return;
+            remote = result;
+            UpdateError("ftps", result.Error is { } error ? "FTPS: " + error : null);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+        finally
+        {
+            if (printerMonitoring.CanPublish(generation)) isReadingRemote = false;
+            RaiseStorage();
+        }
+    }
     private async Task RefreshAllAsync()
     {
         if (session is null) return;
-        await Task.WhenAll(RefreshRuntimeAsync(session.Token), RefreshStorageAsync(session.Token));
+        await RefreshRuntimeAsync(session.Token);
+        await RefreshStorageAsync(session.Token);
     }
 
     private async Task ExecuteActionAsync(DockerAction action)
@@ -240,6 +313,11 @@ public sealed class MainViewModel : ObservableObject
         if (action is DockerAction.Start or DockerAction.Restart or DockerAction.CheckStorage && snapshot?.DryRun != true &&
             !confirm("Cleanup is active or its mode is unknown. The existing service may delete videos according to its configuration.\n\nContinue?")) return;
         IsBusy = true;
+        if (action == DockerAction.Stop)
+        {
+            stoppingServices = true;
+            UpdatePrinterMonitoring();
+        }
         operation = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
         StatusMessage = action switch
         {
@@ -257,21 +335,23 @@ public sealed class MainViewModel : ObservableObject
         finally
         {
             operation.Dispose(); operation = null; IsBusy = false;
+            stoppingServices = false;
             if (session is not null && !session.IsCancellationRequested) await RefreshRuntimeAsync(session.Token);
         }
     }
 
     private async Task EstimateAsync()
     {
-        if (IsBusy || session is null) return;
+        if (IsBusy || session is null || !printerMonitoring.Enabled) return;
         IsBusy = true;
-        operation = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+        operation = CancellationTokenSource.CreateLinkedTokenSource(session.Token, printerMonitoring.Token);
         StatusMessage = "Scanning accessible files on printer storage…";
         UsbEstimateText = "Estimating total storage usage…";
         try
         {
             var estimate = await storage.EstimateUsbAsync(operation.Token);
-            UpdateError("operation", estimate.Error);
+            operation.Token.ThrowIfCancellationRequested();
+            UpdateError("estimate", estimate.Error);
             UsbEstimateText = estimate.Bytes is { } bytes ? $"Estimated total usage: {Size(bytes)}{(estimate.Complete ? "" : " (partial)")}" : "Total storage usage: unknown";
             UsbEstimateDetail = estimate.Bytes is not null ?
                 $"{estimate.Files} accessible files in {estimate.Directories} folders. Excludes inaccessible files and filesystem overhead. " + estimate.Error : estimate.Error ?? "Measurement unavailable.";
@@ -385,6 +465,6 @@ public sealed class MainViewModel : ObservableObject
     }
     private void RaiseStorage()
     {
-        foreach (var property in new[] { nameof(RemoteSize), nameof(RemoteCount), nameof(RemoteUnknown), nameof(QuotaPercent), nameof(QuotaText), nameof(RemoteReadText), nameof(RemoteError), nameof(LocalSize), nameof(LocalCount), nameof(DiskFree), nameof(LocalError) }) Raise(property);
+        foreach (var property in new[] { nameof(RemoteSize), nameof(RemoteCount), nameof(RemoteUnknown), nameof(IsReadingRemote), nameof(QuotaPercent), nameof(QuotaText), nameof(RemoteReadText), nameof(RemoteError), nameof(LocalSize), nameof(LocalCount), nameof(DiskFree), nameof(LocalError) }) Raise(property);
     }
 }

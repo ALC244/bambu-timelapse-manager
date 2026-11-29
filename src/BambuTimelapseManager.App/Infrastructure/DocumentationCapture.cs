@@ -92,12 +92,91 @@ public sealed class DocumentationCapture : IDisposable
         SaveContent(confirmation, Path.Combine(directory, "cleanup-confirmation.png"));
         confirmation.Close();
 
+        await VerifyStoppedServicesAsync(window, model, directory);
+
         listener.Flush();
         if (errors.GetStringBuilder().Length > 0)
             throw new InvalidOperationException("WPF binding validation failed: " + errors);
     }
 
     private static Task IdleAsync(Window window) => window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle).Task;
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        while (!condition()) await Task.Delay(20, timeout.Token);
+    }
+
+    private static async Task VerifyStoppedServicesAsync(MainWindow window, MainViewModel original, string directory)
+    {
+        var storage = new CaptureStorage();
+        var model = new MainViewModel(original.Settings, true,
+            new SettingsService(Path.Combine(directory, "unused-settings.json")), window.Dispatcher, _ => true, storage);
+        window.DataContext = model;
+        try
+        {
+            model.Start();
+            await WaitUntilAsync(() => model.IsReadingRemote && storage.RemoteCalls == 1);
+            model.StopCommand.Execute(null);
+            await WaitUntilAsync(() => !model.IsBusy && !model.SyncService.Running);
+            if (!storage.ReadCanceled || !model.PrinterScansPaused || model.IsReadingRemote || model.EstimateCommand.CanExecute(null))
+                throw new InvalidOperationException("Stopping demo services did not pause/cancel printer work.");
+            // A provider that ignores cancellation must not publish its stale result.
+            storage.Pending.TrySetResult(new(99_000_000_000, 999, DateTimeOffset.Now, null));
+            await WaitUntilAsync(() => model.LocalSize != "Unknown");
+            if (model.RemoteSize != "Paused") throw new InvalidOperationException("A late read replaced the paused state.");
+            var calls = storage.RemoteCalls;
+            var localCalls = storage.LocalCalls;
+            model.RefreshCommand.Execute(null);
+            await WaitUntilAsync(() => storage.LocalCalls > localCalls);
+            if (storage.RemoteCalls != calls || !model.LogConnectionText.StartsWith("Paused"))
+                throw new InvalidOperationException("Refresh or log reconnect continued contacting stopped services.");
+            await IdleAsync(window);
+            SaveContent(window, Path.Combine(directory, "services-stopped.png"));
+
+            storage.Hold = false;
+            storage.Fail = true;
+            model.StartCommand.Execute(null);
+            await WaitUntilAsync(() => model.SyncService.Running && model.HasError && !model.IsBusy && !model.IsReadingRemote);
+            if (model.PrinterScansPaused || !model.RemoteUnknown || !model.EstimateCommand.CanExecute(null))
+                throw new InvalidOperationException("Printer monitoring did not resume correctly.");
+            await IdleAsync(window);
+            SaveContent(window, Path.Combine(directory, "ftps-unavailable.png"));
+            storage.Fail = false;
+            model.RefreshCommand.Execute(null);
+            await WaitUntilAsync(() => model.RemoteSize == "8.46 GB" && !model.HasError);
+        }
+        finally
+        {
+            storage.Pending.TrySetCanceled();
+            await model.StopAsync();
+            window.DataContext = original;
+        }
+    }
+
+    private sealed class CaptureStorage : IStorageService
+    {
+        private readonly DemoStorageService inner = new();
+        public TaskCompletionSource<RemoteStorageSnapshot> Pending { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int RemoteCalls { get; private set; }
+        public int LocalCalls { get; private set; }
+        public bool ReadCanceled { get; private set; }
+        public bool Hold { get; set; } = true;
+        public bool Fail { get; set; }
+        public async Task<RemoteStorageSnapshot> ReadRemoteAsync(CancellationToken token)
+        {
+            RemoteCalls++;
+            if (!Hold) return Fail ? new(null, null, DateTimeOffset.Now, "Demo: printer unavailable.") : await inner.ReadRemoteAsync(token);
+            using var registration = token.Register(() => ReadCanceled = true);
+            return await Pending.Task;
+        }
+        public Task<LocalStorageSnapshot> ReadLocalAsync(CancellationToken token)
+        {
+            LocalCalls++;
+            return inner.ReadLocalAsync(token);
+        }
+        public Task<UsbEstimate> EstimateUsbAsync(CancellationToken token) => inner.EstimateUsbAsync(token);
+    }
 
     private static void SaveContent(Window window, string path)
     {
